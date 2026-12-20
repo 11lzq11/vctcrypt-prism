@@ -5,7 +5,7 @@ Registers the .vct / .VCT extension as a proper document type in
 Info.plist:
 
   - UTImportedTypeDeclarations: declares the custom UTI
-    com.tommy.vctcrypt.vct so iOS/Launch Services can recognise VCT
+    io.github.lzq11.vctcrypt.vct so iOS/Launch Services can recognise VCT
     files (needed because Apple has no built-in UTI for .vct). The
     system file picker greys out files whose extension maps to no
     known UTI when a type filter is active.
@@ -24,7 +24,7 @@ import plistlib
 import sys
 
 PLIST = "ios/Runner/Info.plist"
-UTI = "com.tommy.vctcrypt.vct"
+UTI = "io.github.lzq11.vctcrypt.vct"
 
 try:
     with open(PLIST, "rb") as f:

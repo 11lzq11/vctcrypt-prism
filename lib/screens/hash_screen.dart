@@ -179,7 +179,7 @@ class _HashScreenState extends State<HashScreen> {
       title: strings.hashTitle,
       body: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + context.bottomInset),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
             child: Column(
@@ -194,9 +194,9 @@ class _HashScreenState extends State<HashScreen> {
                 const SizedBox(height: 16),
 
                 // ---- file picker ----
-                Card(
+                VctGlassCard(
                   padding: const EdgeInsets.all(20),
-                  onPressed: _busy ? null : _pickFile,
+                  onTap: _busy ? null : _pickFile,
                   child: Row(
                     children: [
                       GlyphIcon(
@@ -280,8 +280,7 @@ class _HashScreenState extends State<HashScreen> {
                 // ---- result ----
                 if (_hash != null) ...[
                   const SizedBox(height: 16),
-                  Card(
-                    inert: true,
+                  VctGlassCard(
                     padding: const EdgeInsets.all(16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

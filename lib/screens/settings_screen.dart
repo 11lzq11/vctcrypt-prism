@@ -32,7 +32,7 @@ class SettingsScreen extends StatelessWidget {
 
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + context.bottomInset),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: Column(
@@ -89,8 +89,7 @@ class SettingsScreen extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               // v1.3.0: accent (seed) color picker
-              Card(
-                inert: true,
+              VctGlassCard(
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -144,8 +143,7 @@ class SettingsScreen extends StatelessWidget {
                 title: strings.securitySection,
               ),
               const SizedBox(height: 12),
-              Card(
-                inert: true,
+              VctGlassCard(
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -209,8 +207,7 @@ class SettingsScreen extends StatelessWidget {
                 title: strings.behaviorSection,
               ),
               const SizedBox(height: 12),
-              Card(
-                inert: true,
+              VctGlassCard(
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -262,8 +259,7 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 12),
-              Card(
-                inert: true,
+              VctGlassCard(
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -697,8 +693,7 @@ class _StatsCardState extends State<_StatsCard> {
     final strings = widget.strings;
     final stats = _stats;
 
-    return Card(
-      inert: true,
+    return VctGlassCard(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

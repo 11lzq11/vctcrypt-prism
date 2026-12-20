@@ -24,10 +24,26 @@ import '../ui/vct_ui.dart';
 
 enum PwQuality { weak, fair, good, strong }
 
-class PasswordStrength extends StatelessWidget {
-  final String password;
-  const PasswordStrength({super.key, required this.password});
+class PasswordStrength extends StatefulWidget {
+  const PasswordStrength({
+    super.key,
+    this.password = '',
+    this.controller,
+    this.inline = false,
+  }) : assert(password == '' || controller == null);
 
+  final String password;
+
+  /// When given, the meter rebuilds by itself as the user types, so the
+  /// parent screen no longer needs `setState` on every keystroke.
+  final TextEditingController? controller;
+
+  /// Horizontal layout (bar on the left, label on the right) used by the
+  /// Encrypt page instead of the stacked layout used by Notes.
+  final bool inline;
+
+  @override
+  State<PasswordStrength> createState() => _PasswordStrengthState();
   static const _symbols = r'`~!@#$%^&*()-_=+[]{};:,.<>/?\|"';
 
   /// Keyboard rows, alphabet and digits, used for sequence detection.
@@ -237,15 +253,75 @@ class PasswordStrength extends StatelessWidget {
   /// doubles like "57.123456789".
   static String formatBits(double bits) => bits.toStringAsFixed(1);
 
+}
+
+class _PasswordStrengthState extends State<PasswordStrength> {
+  @override
+  void initState() {
+    super.initState();
+    widget.controller?.addListener(_onChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant PasswordStrength oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller?.removeListener(_onChanged);
+      widget.controller?.addListener(_onChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller?.removeListener(_onChanged);
+    super.dispose();
+  }
+
+  void _onChanged() => setState(() {});
+
+  String get _password => widget.controller?.text ?? widget.password;
+
   @override
   Widget build(BuildContext context) {
+    final password = _password;
     if (password.isEmpty) return const SizedBox.shrink();
 
     final theme = Theme.of(context);
     final strings = VCTCryptApp.of(context).strings;
-    final bits = estimateBits(password);
-    final q = qualityOf(bits);
-    final c = color(theme, q);
+    // Compute the strength ONCE per change instead of 3-4 times per build.
+    final bits = PasswordStrength.estimateBits(password);
+    final q = PasswordStrength.qualityOf(bits);
+    final c = PasswordStrength.color(theme, q);
+    final text = widget.inline
+        ? '${PasswordStrength.label(strings, q)} '
+              '(${PasswordStrength.formatBits(bits)}${strings.strengthBits})'
+        : '${strings.strengthLabel}: ${PasswordStrength.label(strings, q)} '
+              '(${PasswordStrength.formatBits(bits)}${strings.strengthBits})';
+
+    if (widget.inline) {
+      return Row(
+        children: [
+          Expanded(
+            child: ProportionBar(
+              segments: [
+                (value: (PasswordStrength.ratioFor(q) * 100).round(), color: c),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              text,
+              textAlign: TextAlign.end,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: c,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -253,13 +329,12 @@ class PasswordStrength extends StatelessWidget {
         const SizedBox(height: 6),
         ProportionBar(
           segments: [
-            (value: (ratioFor(q) * 100).round(), color: c),
+            (value: (PasswordStrength.ratioFor(q) * 100).round(), color: c),
           ],
         ),
         const SizedBox(height: 4),
         Text(
-          '${strings.strengthLabel}: ${label(strings, q)} '
-          '(${formatBits(bits)}${strings.strengthBits})',
+          text,
           style: theme.textTheme.bodySmall?.copyWith(color: c),
         ),
       ],

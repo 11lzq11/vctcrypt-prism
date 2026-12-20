@@ -40,12 +40,11 @@ class HelpScreen extends StatelessWidget {
     return VctScaffold(
       title: strings.helpTitle,
       body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: EdgeInsets.fromLTRB(16, 8, 16, 8 + context.bottomInset),
         children: [
           // Local-only banner
-          Card(
-            inert: true,
-            fill: theme.colorScheme.secondaryContainer,
+          VctGlassCard(
+            tint: theme.colorScheme.secondaryContainer,
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
@@ -519,8 +518,7 @@ class _HelpCardState extends State<_HelpCard> {
     final scheme = theme.colorScheme;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Card(
-        inert: true,
+      child: VctGlassCard(
         padding: EdgeInsets.zero,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

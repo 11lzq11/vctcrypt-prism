@@ -83,23 +83,23 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final destinations = <NavigationDockDestination>[
       NavigationDockDestination(
-        glyph: VctGlyphs.lock_outline,
+        glyph: VctGlyphs.dockEncrypt,
         label: strings.navEncrypt,
       ),
       NavigationDockDestination(
-        glyph: VctGlyphs.lock_open_outlined,
+        glyph: VctGlyphs.dockDecrypt,
         label: strings.navDecrypt,
       ),
       NavigationDockDestination(
-        glyph: VctGlyphs.vpn_key_outlined,
+        glyph: VctGlyphs.dockKeys,
         label: strings.navKeys,
       ),
       NavigationDockDestination(
-        glyph: VctGlyphs.sticky_note_2_outlined,
+        glyph: VctGlyphs.dockNotes,
         label: strings.navNotes,
       ),
       NavigationDockDestination(
-        glyph: VctGlyphs.settings_outlined,
+        glyph: VctGlyphs.dockSettings,
         label: strings.navSettings,
       ),
     ];

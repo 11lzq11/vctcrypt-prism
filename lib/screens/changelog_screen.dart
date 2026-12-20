@@ -18,7 +18,7 @@ class ChangelogScreen extends StatelessWidget {
     return VctScaffold(
       title: strings.changelogTitle,
       body: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        padding: EdgeInsets.fromLTRB(16, 16, 16, 32 + context.bottomInset),
         itemCount: entries.length,
         separatorBuilder: (_, _) => const SizedBox(height: 12),
         itemBuilder: (context, i) => _ChangelogCard(entry: entries[i]),
@@ -41,8 +41,7 @@ class _ChangelogCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
-      inert: true,
+    return VctGlassCard(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

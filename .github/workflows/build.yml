@@ -11,7 +11,7 @@ on:
 env:
   FLUTTER_VERSION: '3.50.3'
   PROJECT_NAME: vctcrypt
-  ORG_NAME: com.tommy
+  ORG_NAME: io.github.lzq11
 
 # v2.7.10 (audit AD-03): least privilege. Every job starts read-only; the
 # release job alone raises itself to contents: write. This limits what a
@@ -582,10 +582,13 @@ jobs:
             | Linux | VCTCrypt-Linux-x86_64.AppImage |
 
             ### UI port highlights
-            - 🎨 **prism_ui everywhere**: `PrismApp` + seeded HCT color schemes, `PrismScaffold` / `ScaffoldBar`, `NavigationDock` (mobile) and `NavigationSidebar` (desktop), prism buttons, cards, chips, segmented controls, switches, sliders, progress indicators, dialogs, sheets and banners
+            - 📦 **Distinct package id**: `io.github.lzq11.vctcrypt` (Android application id / iOS & macOS bundle id), avoiding collision with upstream `com.tommy.vctcrypt`
+            - 🎨 **prism_ui everywhere**: `PrismApp` + seeded HCT color schemes, `PrismScaffold` / `ScaffoldBar`, `NavigationDock` (mobile) and `NavigationSidebar` (desktop), prism buttons, chips, segmented controls, switches, sliders, progress indicators, dialogs, sheets, banners and menus
+            - 🫧 **Liquid glass throughout**: floating glass `NavigationDock` with content scrolling beneath it, every card/panel converted to `LiquidGlass` (file picker, results, settings groups, expansions, FAQ, changelog, about, donate, hash), plus prism's glass dialogs, sheets, banners, popup menus, edit menu, switches and segmented controls
+            - 🧭 **Redrawn dock glyphs**: five bespoke bottom-bar icons (shield-lock encrypt/decrypt, key, folded page, eight-tooth gear) drawn on prism_ui's 24 dp `Glyph` engine
+            - ⚡ **Smoother main screen**: password strength meter now listens to the text controller directly (typing repaints only the meter instead of rebuilding the whole page), strength is computed once per change instead of 3–4×, decoy/duress confirm fields rebuild locally, pointer-hover activity coalesced to one timer reset per second
             - ✍️ **Text controls**: prism `TextField` / `SelectableText` and prism's own long-press edit menu (Copy / Paste / Cut / Select all) with localized labels for all five UI languages
             - 🖼️ **Custom glyphs**: every Material icon replaced by a glyph drawn on prism_ui's 24 dp `Glyph` engine (paths adapted from Lucide, ISC license)
-            - 🪟 **Liquid glass**: `LiquidGlassQuality.standard` enabled for prism's iOS 27 glass material (frost fallback when Impeller is unavailable)
             - 🔒 **Unchanged core**: triple AES-256-GCM + PBKDF2 600K, V1–V4 compatibility, decoy/duress deniability, ML-KEM-768 hybrid keys, Secure Notes, checksum tool, update check
 
             ### Licenses

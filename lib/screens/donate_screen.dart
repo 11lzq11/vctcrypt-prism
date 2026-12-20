@@ -62,7 +62,7 @@ class DonateScreen extends StatelessWidget {
       title: strings.donateTitle,
       body: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + context.bottomInset),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
             child: Column(
@@ -79,8 +79,7 @@ class DonateScreen extends StatelessWidget {
                 const SizedBox(height: 24),
 
                 // ---- Alipay QR code ----
-                Card(
-                  inert: true,
+                VctGlassCard(
                   padding: const EdgeInsets.all(20),
                   child: Column(
                     children: [

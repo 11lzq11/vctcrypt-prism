@@ -230,7 +230,7 @@ for act in glob.glob("android/app/src/main/kotlin/**/MainActivity.kt",
         sealed_ok = True
         continue
     pkg_match = re.search(r"^package\s+([\w.]+)", text, re.M)
-    package = pkg_match.group(1) if pkg_match else "com.tommy.vctcrypt"
+    package = pkg_match.group(1) if pkg_match else "io.github.lzq11.vctcrypt"
     write(act, f"""package {package}
 
 import android.os.Bundle

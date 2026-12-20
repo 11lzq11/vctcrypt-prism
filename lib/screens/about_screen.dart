@@ -28,7 +28,7 @@ class AboutScreen extends StatelessWidget {
       title: strings.aboutTitle,
       body: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + context.bottomInset),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
             child: Column(
@@ -115,9 +115,8 @@ class AboutScreen extends StatelessWidget {
                 const SizedBox(height: 16),
 
                 // ---- Algorithm summary ----
-                Card(
-                  inert: true,
-                  fill: scheme.secondaryContainer,
+                VctGlassCard(
+                  tint: scheme.secondaryContainer,
                   padding: const EdgeInsets.all(16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -149,9 +148,8 @@ class AboutScreen extends StatelessWidget {
                 const SizedBox(height: 16),
 
                 // ---- Local-only note ----
-                Card(
-                  inert: true,
-                  fill: scheme.tertiaryContainer,
+                VctGlassCard(
+                  tint: scheme.tertiaryContainer,
                   padding: const EdgeInsets.all(16),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,

@@ -261,18 +261,6 @@ class _EncryptScreenState extends State<EncryptScreen> {
     });
   }
 
-  /// v2.7.2: one strength implementation for the whole app (fix-03). The
-  /// old per-screen score could call "abcd1234" medium while the notes
-  /// screen called it weak, and it compared display STRINGS to pick a
-  /// colour - both are gone.
-  String _passwordStrength(String pw) =>
-      pw.isEmpty ? '' : PasswordStrength.label(_strings, PasswordStrength.quality(pw));
-
-  Color _strengthColor(String pw) {
-    if (pw.isEmpty) return const Color(0x00000000);
-    return PasswordStrength.color(Theme.of(context), PasswordStrength.quality(pw));
-  }
-
   Future<void> _encrypt() async {
     final strings = _strings;
     final mainPw = _pwController.text;
@@ -516,11 +504,10 @@ class _EncryptScreenState extends State<EncryptScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final strings = _strings;
-    final pwStrength = _passwordStrength(_pwController.text);
 
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + context.bottomInset),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: Column(
@@ -737,40 +724,16 @@ class _EncryptScreenState extends State<EncryptScreen> {
                     ],
                   ),
                 ),
-                onChanged: (_) => setState(() {}),
               ),
-              if (pwStrength.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: ProportionBar(
-                        segments: [
-                          (
-                            value: (PasswordStrength.ratioFor(
-                                        PasswordStrength.quality(
-                                            _pwController.text)) *
-                                    100)
-                                .round(),
-                            color: _strengthColor(_pwController.text),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      // v1.5.0: append the live entropy estimate.
-                      '$pwStrength '
-                      '(${PasswordStrength.formatBits(PasswordStrength.estimateBits(_pwController.text))}'
-                      '${strings.strengthBits})',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: _strengthColor(_pwController.text),
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
+              // Self-listening meter: typing only repaints this row, not the
+              // whole Encrypt screen (keeps the main page smooth).
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: PasswordStrength(
+                  controller: _pwController,
+                  inline: true,
                 ),
-              ],
+              ),
               const SizedBox(height: 16),
 
               // Confirm password
@@ -880,7 +843,6 @@ class _EncryptScreenState extends State<EncryptScreen> {
                       decoyFilePath: _decoyFilePath,
                       onPickDecoyFile: _pickDecoyFile,
                       onGenerate: _openGeneratorForDecoy,
-                      onChanged: () => setState(() {}),
                     ),
                   // ---- Duress password (not available in V3) ----
                   if (!_recipientOn) ...[
@@ -896,16 +858,14 @@ class _EncryptScreenState extends State<EncryptScreen> {
                       onToggleDuressPw2: () => setState(
                           () => _obscureDuressPw2 = !_obscureDuressPw2),
                       onGenerate: _openGeneratorForDuress,
-                      onChanged: () => setState(() {}),
                     ),
                   ],
                   const SizedBox(height: 16),
 
                   // ---- Secure shred (native only) ----
                   if (!isWebPlatform)
-                    Card(
-                      inert: true,
-                      fill: theme.colorScheme.secondaryContainer,
+                    VctGlassCard(
+                      tint: theme.colorScheme.secondaryContainer,
                       padding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 4),
                       child: Column(
@@ -959,8 +919,7 @@ class _EncryptScreenState extends State<EncryptScreen> {
 
               // Status / Progress
               if (_processing) ...[
-                Card(
-                  inert: true,
+                VctGlassCard(
                   padding: const EdgeInsets.all(20),
                   child: Column(
                     children: [
@@ -979,9 +938,8 @@ class _EncryptScreenState extends State<EncryptScreen> {
               // Result
               if (_resultText != null) ...[
                 const SizedBox(height: 8),
-                Card(
-                  inert: true,
-                  fill: _isError
+                VctGlassCard(
+                  tint: _isError
                       ? theme.colorScheme.errorContainer
                       : theme.colorScheme.primaryContainer,
                   padding: const EdgeInsets.all(20),
@@ -1255,7 +1213,6 @@ class _DecoySection extends StatelessWidget {
   final String? decoyFilePath;
   final VoidCallback onPickDecoyFile;
   final VoidCallback onGenerate;
-  final VoidCallback onChanged;
 
   const _DecoySection({
     required this.strings,
@@ -1268,15 +1225,13 @@ class _DecoySection extends StatelessWidget {
     required this.decoyFilePath,
     required this.onPickDecoyFile,
     required this.onGenerate,
-    required this.onChanged,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
-      inert: true,
-      fill: theme.colorScheme.surfaceContainerLow,
+    return VctGlassCard(
+      tint: theme.colorScheme.surfaceContainerLow,
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1326,26 +1281,30 @@ class _DecoySection extends StatelessWidget {
                 ],
               ),
             ),
-            onChanged: (_) => onChanged(),
           ),
-          if (decoyPwController.text.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            TextField(
-              controller: decoyPw2Controller,
-              obscureText: obscureDecoyPw2,
-              decoration: InputDecoration(
-                hintText: strings.confirmPasswordLabel,
-                prefixIcon: const GlyphIcon(VctGlyphs.theater_comedy),
-                suffixIcon: IconButton(
-                  icon: GlyphIcon(obscureDecoyPw2
-                      ? VctGlyphs.visibility_off
-                      : VctGlyphs.visibility),
-                  onPressed: onToggleDecoyPw2,
-                ),
-              ),
-              onChanged: (_) => onChanged(),
-            ),
-          ],
+          ListenableBuilder(
+            listenable: decoyPwController,
+            builder: (context, _) => decoyPwController.text.isEmpty
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: TextField(
+                      controller: decoyPw2Controller,
+                      obscureText: obscureDecoyPw2,
+                      decoration: InputDecoration(
+                        hintText: strings.confirmPasswordLabel,
+                        prefixIcon:
+                            const GlyphIcon(VctGlyphs.theater_comedy),
+                        suffixIcon: IconButton(
+                          icon: GlyphIcon(obscureDecoyPw2
+                              ? VctGlyphs.visibility_off
+                              : VctGlyphs.visibility),
+                          onPressed: onToggleDecoyPw2,
+                        ),
+                      ),
+                    ),
+                  ),
+          ),
           const SizedBox(height: 8),
           // Decoy file picker row
           Row(
@@ -1391,7 +1350,6 @@ class _DuressSection extends StatelessWidget {
   final VoidCallback onToggleDuressPw;
   final VoidCallback onToggleDuressPw2;
   final VoidCallback onGenerate;
-  final VoidCallback onChanged;
 
   const _DuressSection({
     required this.strings,
@@ -1402,15 +1360,13 @@ class _DuressSection extends StatelessWidget {
     required this.onToggleDuressPw,
     required this.onToggleDuressPw2,
     required this.onGenerate,
-    required this.onChanged,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
-      inert: true,
-      fill: theme.colorScheme.errorContainer.withOpacity(0.35),
+    return VctGlassCard(
+      tint: theme.colorScheme.errorContainer.withOpacity(0.35),
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1463,26 +1419,30 @@ class _DuressSection extends StatelessWidget {
                 ],
               ),
             ),
-            onChanged: (_) => onChanged(),
           ),
-          if (duressPwController.text.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            TextField(
-              controller: duressPw2Controller,
-              obscureText: obscureDuressPw2,
-              decoration: InputDecoration(
-                hintText: strings.confirmPasswordLabel,
-                prefixIcon: const GlyphIcon(VctGlyphs.local_fire_department),
-                suffixIcon: IconButton(
-                  icon: GlyphIcon(obscureDuressPw2
-                      ? VctGlyphs.visibility_off
-                      : VctGlyphs.visibility),
-                  onPressed: onToggleDuressPw2,
-                ),
-              ),
-              onChanged: (_) => onChanged(),
-            ),
-          ],
+          ListenableBuilder(
+            listenable: duressPwController,
+            builder: (context, _) => duressPwController.text.isEmpty
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: TextField(
+                      controller: duressPw2Controller,
+                      obscureText: obscureDuressPw2,
+                      decoration: InputDecoration(
+                        hintText: strings.confirmPasswordLabel,
+                        prefixIcon: const GlyphIcon(
+                            VctGlyphs.local_fire_department),
+                        suffixIcon: IconButton(
+                          icon: GlyphIcon(obscureDuressPw2
+                              ? VctGlyphs.visibility_off
+                              : VctGlyphs.visibility),
+                          onPressed: onToggleDuressPw2,
+                        ),
+                      ),
+                    ),
+                  ),
+          ),
         ],
       ),
     );

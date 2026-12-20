@@ -464,7 +464,7 @@ class _KeysScreenState extends State<KeysScreen> {
 
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + context.bottomInset),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: Column(
@@ -495,9 +495,8 @@ class _KeysScreenState extends State<KeysScreen> {
               const SizedBox(height: 16),
 
               // Intro / how it works
-              Card(
-                inert: true,
-                fill: theme.colorScheme.secondaryContainer,
+              VctGlassCard(
+                tint: theme.colorScheme.secondaryContainer,
                 padding: const EdgeInsets.all(16),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,

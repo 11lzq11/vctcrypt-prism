@@ -6,6 +6,7 @@
 /// stays untouched.
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -119,6 +120,16 @@ class _VctScaffoldState extends State<VctScaffold> {
       ViewScope.isMobileOf(context, listen: false),
     );
     final foot = widget.foot;
+    // The floating dock sits over the scrolling body, so the body is NOT
+    // padded at the scaffold level: screens add `context.bottomInset` to
+    // their scroll padding and content stays visible through the glass.
+    final mediaBottom = MediaQuery.paddingOf(context).bottom;
+    final dockInset = foot == null
+        ? 0.0
+        : math.max(0.0, NavigationDock.insetOf(context) - mediaBottom);
+    final effectiveFootInset = widget.footInset > 0
+        ? widget.footInset
+        : dockInset;
     return PrismScaffold(
       backgroundColor: widget.backgroundColor ?? scheme.surface,
       resizeToAvoidBottomInset: widget.resizeToAvoidBottomInset,
@@ -136,17 +147,12 @@ class _VctScaffoldState extends State<VctScaffold> {
       ),
       foot: foot,
       footHidden: widget.footHidden,
-      footInset: widget.footInset,
+      footInset: effectiveFootInset,
       body: Surface(
         color: SurfaceLevel.page.colorOf(scheme),
         child: SafeArea(
           bottom: foot == null,
-          child: Padding(
-            padding: EdgeInsets.only(
-              bottom: foot == null ? 0 : NavigationDock.insetOf(context),
-            ),
-            child: widget.body,
-          ),
+          child: widget.body,
         ),
       ),
     );
@@ -210,8 +216,7 @@ class _VctExpansionState extends State<VctExpansion> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Card(
-      inert: true,
+    return VctGlassCard(
       padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -278,6 +283,60 @@ class _VctExpansionState extends State<VctExpansion> {
 /// Pushes a page with prism_ui's page transition.
 Future<T?> pushVctPage<T>(BuildContext context, Widget page) =>
     BaseNavigator.push<T>(context, page);
+
+/// A prominent panel drawn as prism_ui [LiquidGlass] instead of an opaque
+/// [Card]: frosted backdrop, rim highlight and soft shadow, using the app's
+/// accent scheme. Prominent cards (file picker, results, settings groups)
+/// use this so the whole interface follows the liquid-glass language.
+class VctGlassCard extends StatelessWidget {
+  const VctGlassCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+    this.tint,
+    this.borderRadius,
+    this.onTap,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final Color? tint;
+  final BorderRadius? borderRadius;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = context.colorScheme;
+    final base = tint == null
+        ? LiquidGlassStyle.regular(scheme)
+        : LiquidGlassStyle.tinted(scheme, tint!).copyWith(
+            tint: tint!.withValues(
+              alpha: scheme.brightness == Brightness.dark ? 0.56 : 0.62,
+            ),
+            saturation: 1.35,
+          );
+    Widget content = Padding(padding: padding, child: child);
+    if (onTap != null) {
+      content = PressRegion(
+        onTap: onTap,
+        shape: AppShape.all(AppCorner.xl),
+        child: content,
+      );
+    }
+    return LiquidGlass(
+      style: base,
+      borderRadius: borderRadius ?? AppRadius.xl,
+      shadows: [
+        BoxShadow(
+          color: scheme.shadow.withValues(alpha: 0.10),
+          blurRadius: 20,
+          offset: const Offset(0, 8),
+        ),
+      ],
+      child: content,
+    );
+  }
+}
 
 // ---- UiLocalizations -------------------------------------------------------
 

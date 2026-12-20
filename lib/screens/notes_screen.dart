@@ -320,7 +320,7 @@ class _NotesScreenState extends State<NotesScreen> {
             ),
           )
         : ListView(
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + context.bottomInset),
             children: [
               SegmentedControl<bool>(
                 segments: [
@@ -331,8 +331,7 @@ class _NotesScreenState extends State<NotesScreen> {
                 onChanged: (v) => setState(() => _encryptMode = v),
               ),
               const SizedBox(height: 16),
-              Card(
-                inert: true,
+              VctGlassCard(
                 padding: const EdgeInsets.all(16),
                 child: _encryptMode
                     ? _buildEncryptForm(theme, strings)
@@ -377,7 +376,6 @@ class _NotesScreenState extends State<NotesScreen> {
         TextField(
           controller: _pwController,
           obscureText: _obscurePw,
-          onChanged: (_) => setState(() {}),
           decoration: InputDecoration(
             hintText: strings.passwordLabel,
             suffixIcon: Row(
@@ -408,7 +406,7 @@ class _NotesScreenState extends State<NotesScreen> {
             ),
           ),
         ),
-        PasswordStrength(password: _pwController.text),
+        PasswordStrength(controller: _pwController),
         const SizedBox(height: 12),
         TextField(
           controller: _pw2Controller,
@@ -491,9 +489,8 @@ class _NotesScreenState extends State<NotesScreen> {
         ? theme.colorScheme.onErrorContainer
         : theme.colorScheme.onPrimaryContainer;
 
-    return Card(
-      inert: true,
-      fill: color,
+    return VctGlassCard(
+      tint: color,
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -338,6 +338,61 @@ abstract final class VctGlyphs {
       GlyphPath("M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"),
   ]);
 
+  // ---- Custom-drawn bottom navigation glyphs (prism 24 dp grid, 1.8 stroke) ----
+
+  /// Encrypt tab: a rounded shield with a closed padlock inside.
+  static const dockEncrypt = Glyph([
+    GlyphPath(
+      "M12 2.9 4.6 5.8v5.3c0 4.5 3 8.4 7.4 10 4.4-1.6 7.4-5.5 7.4-10V5.8z",
+    ),
+    GlyphPath("M9.3 11.6V10a2.7 2.7 0 0 1 5.4 0v1.6"),
+    GlyphBox(8.2, 11.6, 15.8, 17, 2),
+    GlyphCircle(12, 14.3, 0.85, solid: true),
+  ]);
+
+  /// Decrypt tab: the same shield with an open padlock inside.
+  static const dockDecrypt = Glyph([
+    GlyphPath(
+      "M12 2.9 4.6 5.8v5.3c0 4.5 3 8.4 7.4 10 4.4-1.6 7.4-5.5 7.4-10V5.8z",
+    ),
+    GlyphPath("M9.3 11.6V10a2.7 2.7 0 0 1 5.1-1.3"),
+    GlyphBox(8.2, 11.6, 15.8, 17, 2),
+    GlyphCircle(12, 14.3, 0.85, solid: true),
+  ]);
+
+  /// Keys tab: a single ring-and-shaft key with two rounded teeth.
+  static const dockKeys = Glyph([
+    GlyphCircle(8.2, 9.2, 3.6),
+    GlyphPath("M10.8 11.8 19 20"),
+    GlyphPath("M14.9 15.9l2.1-2.1"),
+    GlyphPath("M17.3 18.3l2.1-2.1"),
+    GlyphCircle(8.2, 9.2, 0.9, solid: true),
+  ]);
+
+  /// Notes tab: a folded-corner page with two text lines.
+  static const dockNotes = Glyph([
+    GlyphPath(
+      "M6.2 4.4a2 2 0 0 1 2-2h5.6L19 7.6v12a2 2 0 0 1-2 2H8.2a2 2 0 0 1-2-2z",
+    ),
+    GlyphPath("M13.6 2.6V7a1 1 0 0 0 1 1h4.2"),
+    GlyphPath("M8.8 12.2h6.4"),
+    GlyphPath("M8.8 15.8h4.2"),
+  ]);
+
+  /// Settings tab: a custom eight-tooth gear with a hollow hub.
+  static const dockSettings = Glyph([
+    GlyphCircle(12, 12, 5.4),
+    GlyphCircle(12, 12, 2.1),
+    GlyphPath("M12 3.8v2.8"),
+    GlyphPath("M12 17.4v2.8"),
+    GlyphPath("M3.8 12h2.8"),
+    GlyphPath("M17.4 12h2.8"),
+    GlyphPath("M6.2 6.2l2 2"),
+    GlyphPath("M15.8 15.8l2 2"),
+    GlyphPath("M17.8 6.2l-2 2"),
+    GlyphPath("M8.2 15.8l-2 2"),
+  ]);
+
   static const lock = Glyph([
       GlyphBox(3, 11, 21, 22, 2),
       GlyphPath("M7 11V7a5 5 0 0 1 10 0v4"),

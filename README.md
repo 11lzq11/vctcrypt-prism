@@ -7,6 +7,8 @@ Triple AES-256-GCM file encryption with a modern Flutter **prism_ui** (iOS 27 st
 > **About this edition**: a UI-only port of [Tommyaaaa/vctcrypt](https://github.com/Tommyaaaa/vctcrypt) v2.8.0. Every screen, control, dialog, sheet, banner, text-selection menu (Copy / Paste / Cut …) and icon is rendered with [prism_ui](https://github.com/chen08209/prism_ui) instead of Material Design. The cryptography, file formats and security behaviour are unchanged.
 >
 > **License**: **AGPL-3.0** (inherited from VCTCrypt and compatible with prism_ui's GPL-3.0). See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+>
+> **Package id**: `io.github.lzq11.vctcrypt` (Android application id, iOS/macOS bundle id) — distinct from upstream's `com.tommy.vctcrypt` so both editions can be installed side by side. Liquid glass is used across the app: floating glass navigation dock with content flowing beneath it, glass cards/panels, and prism's glass dialogs, sheets, menus, banners and controls.
 
 ## Features
 
@@ -113,7 +115,7 @@ Requires Flutter 3.50.3 (Dart 3.14). The platform directories (`android/`, `ios/
 
 ```bash
 flutter pub get
-flutter create --platforms=android,ios,macos,windows,linux --org com.tommy --project-name vctcrypt .
+flutter create --platforms=android,ios,macos,windows,linux --org io.github.lzq11 --project-name vctcrypt .
 flutter test
 ```
 

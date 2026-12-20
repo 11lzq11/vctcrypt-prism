@@ -8,7 +8,7 @@ echo ""
 # Generate platform scaffolding (does not overwrite existing lib/ files)
 flutter create \
   --platforms=android,ios,macos,windows,linux \
-  --org com.tommy \
+  --org io.github.lzq11 \
   --project-name vctcrypt \
   .
 

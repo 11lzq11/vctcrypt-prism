@@ -348,7 +348,7 @@ class _DecryptScreenState extends State<DecryptScreen> {
 
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + context.bottomInset),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: Column(
@@ -516,8 +516,7 @@ class _DecryptScreenState extends State<DecryptScreen> {
 
               // Status / Progress
               if (_processing) ...[
-                Card(
-                  inert: true,
+                VctGlassCard(
                   padding: const EdgeInsets.all(20),
                   child: Column(
                     children: [
@@ -536,9 +535,8 @@ class _DecryptScreenState extends State<DecryptScreen> {
               // Result
               if (_resultText != null) ...[
                 const SizedBox(height: 8),
-                Card(
-                  inert: true,
-                  fill: _isError
+                VctGlassCard(
+                  tint: _isError
                       ? theme.colorScheme.errorContainer
                       : theme.colorScheme.primaryContainer,
                   padding: const EdgeInsets.all(20),

@@ -230,11 +230,20 @@ class _VCTCryptAppState extends State<VCTCryptApp> {
     });
   }
 
+  int _lastActivityAt = 0;
+
   /// Call on any user activity (pointer events) to postpone auto-lock.
+  ///
+  /// Pointer hover fires at monitor refresh rate, so resetting the timer on
+  /// every event used to cancel and recreate it hundreds of times a second.
+  /// Coalesce resets to at most one per second - still never autolocks
+  /// while the user is active, without the pointer-event overhead.
   void registerActivity() {
-    if (_autoLockMinutes > 0) {
-      _resetIdleTimer();
-    }
+    if (_autoLockMinutes <= 0) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (now - _lastActivityAt < 1000) return;
+    _lastActivityAt = now;
+    _resetIdleTimer();
   }
 
   /// v1.2.0 panic lock: immediately clear every password field in the

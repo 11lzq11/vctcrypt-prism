@@ -70,7 +70,7 @@ class _PolicyBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+      padding: EdgeInsets.fromLTRB(24, 16, 24, 32 + context.bottomInset),
       itemCount: sections.length,
       itemBuilder: (context, i) {
         final s = sections[i];
