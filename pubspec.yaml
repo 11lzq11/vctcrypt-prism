@@ -1,0 +1,69 @@
+name: vctcrypt
+description: VCTCrypt - VCT File Encryption Tool with triple AES-256-GCM encryption.
+publish_to: "none"
+version: 2.8.0+32
+
+environment:
+  sdk: ">=3.10.0 <4.0.0"
+  flutter: ">=3.47.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # The whole UI is built on prism_ui (GPL-3.0). This project as a whole
+  # stays AGPL-3.0, which is compatible with GPLv3.
+  prism_ui:
+    git:
+      url: https://github.com/chen08209/prism_ui.git
+      ref: 821e7a1edae81653379a2bf4d8b9660328db748b
+  cryptography: ^2.7.0
+  # v2.1.0: platform crypto acceleration. Android gets native PBKDF2
+  # (javax.crypto) and AES-GCM; iOS/macOS get native AES-GCM; every other
+  # platform moves crypto off the UI thread. Same algorithms, same
+  # output - verified by the same test suite.
+  cryptography_flutter: ^2.3.4
+  file_picker: ^13.6.3
+  shared_preferences: ^2.3.0
+  desktop_drop: ^0.8.4
+  path: ^1.9.0
+  path_provider: ^2.1.0
+  share_plus: ^13.3.1
+  # v2.7.6: in-app update check (only when the user taps "Check for
+  # updates") and opening the download page in the system browser.
+  http: ^1.2.0
+  url_launcher: ^6.2.5
+  # v1.6.0: ML-KEM-768 (FIPS 203) is vendored under lib/crypto/vendor/mlkem/
+  # (MIT, pqcrypto 0.4.1, unmodified algorithm code). Vendored because the
+  # published package needs Dart 3.10 while CI builds on Flutter 3.24/Dart 3.5.
+  # Pure Dart, zero dependencies, no network code.
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.4
+
+# v1.4.0 app icon: Material Design "shield", black on white.
+# Config lives in icon_ios.yaml / icon_android.yaml so each CI job only
+# regenerates its own platform (the scaffolding is per-platform there).
+
+flutter:
+  # prism_ui draws its own glyphs and controls; no Material icon font needed.
+  uses-material-design: false
+
+  # v2.0.0: the Alipay donation QR code shown on the Donate screen.
+  # Bundled, never fetched from the network.
+  assets:
+    - assets/donate_alipay.png
+
+  # v2.0.0 (rebuild): Noto Sans SC (variable weight, Google Fonts /
+  # OFL). Bundling a CJK font fixes inconsistent Chinese glyph
+  # rendering on Windows, where Flutter would otherwise fall back to
+  # whatever fonts the OS happens to have (YaHei / SimSun / ...).
+  # v2.7.6: the bundled TH-Feon (Chữ Nôm) font was removed together with
+  # the Han-Nom locale. Noto Sans SC covers Latin (including Vietnamese
+  # diacritics) and common Hanzi, so it is the only bundled font now.
+  fonts:
+    - family: Noto Sans SC
+      fonts:
+        - asset: assets/fonts/NotoSansSC.ttf

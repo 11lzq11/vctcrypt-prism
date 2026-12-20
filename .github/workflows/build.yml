@@ -1,0 +1,657 @@
+name: Build VCTCrypt
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+env:
+  FLUTTER_VERSION: '3.50.3'
+  PROJECT_NAME: vctcrypt
+  ORG_NAME: com.tommy
+
+# v2.7.10 (audit AD-03): least privilege. Every job starts read-only; the
+# release job alone raises itself to contents: write. This limits what a
+# compromised third-party action can do with the workflow token.
+permissions:
+  contents: read
+
+jobs:
+  # ============================================================
+  # Gate: static analysis first (cheap, ubuntu-only, ~2 min).
+  # Catches compile errors BEFORE 10x-billed macOS jobs spin up.
+  # Heavy builds below are chained on this via `needs`.
+  # ============================================================
+  analyze:
+    name: Static Analysis
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        # Errors fail the build; lints/warnings are informational.
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+  # ============================================================
+  # Tests: ML-KEM-768 KAT (Go cross-validated vectors) + key
+  # containers + V1/V3 roundtrips. Runs on every push/PR.
+  # ============================================================
+  test:
+    name: Tests
+    needs: analyze
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run tests
+        # Password-channel cases burn 600K-iteration PBKDF2 by design,
+        # so this takes a few minutes.
+        run: flutter test --reporter expanded
+
+  # ============================================================
+  # Heavy 5-platform builds: ONLY on version tags (v*) or manual
+  # dispatch. Plain main pushes stop at the analyze gate above -
+  # one 2-minute ubuntu job instead of a 5-platform burst that
+  # drains the Actions minutes quota (macOS bills at 10x).
+  # ============================================================
+  android:
+    name: Android APK
+    needs: [analyze, test]
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      # AGP 9 / Gradle 9 build with JDK 21 (Gradle supports 17-25)
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+
+      - name: Generate platform scaffolding
+        run: flutter create --platforms=android --org ${{ env.ORG_NAME }} --project-name ${{ env.PROJECT_NAME }} .
+
+      - name: Install Android platform 36 + build-tools 36
+        run: |
+          # aapt2 from build-tools <= 34 cannot parse the android-36
+          # android.jar resources table; build-tools 36 reads it fine.
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMGR="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SDKMGR" ] || SDKMGR=sdkmanager
+          echo "Using sdkmanager: $SDKMGR"
+          yes | "$SDKMGR" --sdk_root="$SDK" --install \
+            "platforms;android-36" "build-tools;36.0.0" || true
+          ls "$SDK/platforms/android-36/android.jar" \
+             "$SDK/build-tools/36.0.0/aapt2" 2>&1
+          python3 - "$SDK/platforms/android-36/android.jar" <<'PY'
+          import sys, zipfile
+          jar = sys.argv[1]
+          try:
+              bad = zipfile.ZipFile(jar).testzip()
+              if bad:
+                  raise RuntimeError(f"corrupt entry: {bad}")
+              print(f"android.jar integrity OK")
+          except Exception as e:
+              print(f"FATAL: android.jar invalid: {e}")
+              sys.exit(1)
+          PY
+
+      - name: Configure Android (SDK 36, R8, FLAG_SECURE)
+        run: python3 scripts/fix_android.py
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Generate app icon (shield on white)
+        run: dart run flutter_launcher_icons -f icon_android.yaml
+
+      - name: Build APK
+        run: flutter build apk --release --obfuscate --split-debug-info=./symbols
+
+      - name: Rename artifact
+        run: cp build/app/outputs/flutter-apk/app-release.apk VCTCrypt-Android.apk
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: VCTCrypt-Android-APK
+          path: VCTCrypt-Android.apk
+          retention-days: 90
+
+  # ============================================================
+  # Windows EXE
+  # ============================================================
+  windows:
+    name: Windows EXE
+    needs: [analyze, test]
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      # v2.7.10: the windows-2022 image does not ship `unzip`, but
+      # subosito/flutter-action's setup.sh uses it to extract the SDK
+      # (v2.7.9's Windows job died with "unzip: command not found").
+      - name: Ensure unzip is available
+        shell: pwsh
+        run: choco install unzip --version=6.0 -y --no-progress
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+
+      - name: Generate platform scaffolding
+        run: flutter create --platforms=windows --org ${{ env.ORG_NAME }} --project-name ${{ env.PROJECT_NAME }} .
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Windows
+        run: flutter build windows --release --obfuscate --split-debug-info=./symbols
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $releaseDir = "build\windows\x64\runner\Release"
+          if (-not (Test-Path $releaseDir)) {
+            $altDir = Get-ChildItem -Path "build\windows" -Recurse -Filter "vctcrypt.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($altDir) { $releaseDir = $altDir.DirectoryName }
+          }
+          Compress-Archive -Path "$releaseDir\*" -DestinationPath VCTCrypt-Windows-x64.zip
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: VCTCrypt-Windows-EXE
+          path: VCTCrypt-Windows-x64.zip
+          retention-days: 90
+
+  # ============================================================
+  # macOS DMG
+  # ============================================================
+  macos:
+    name: macOS DMG
+    needs: [analyze, test]
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+
+      - name: Generate platform scaffolding
+        run: flutter create --platforms=macos --org ${{ env.ORG_NAME }} --project-name ${{ env.PROJECT_NAME }} .
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build macOS
+        run: flutter build macos --release --obfuscate --split-debug-info=./symbols
+
+      - name: Create DMG
+        run: |
+          APP_PATH=$(find build/macos/Build/Products/Release -name "*.app" -maxdepth 1 | head -1)
+          if [ -z "$APP_PATH" ]; then
+            echo "ERROR: No .app found in build output"
+            find build/macos -name "*.app" -type d
+            exit 1
+          fi
+          echo "Found app: $APP_PATH"
+          # Remove any existing DMG to avoid interactive prompt
+          rm -f VCTCrypt-macOS.dmg
+          hdiutil create -volname "VCTCrypt" -srcfolder "$APP_PATH" -ov -format UDZO VCTCrypt-macOS.dmg
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: VCTCrypt-macOS-DMG
+          path: VCTCrypt-macOS.dmg
+          retention-days: 90
+
+  # ============================================================
+  # iOS IPA (unsigned)
+  # ============================================================
+  ios:
+    name: iOS IPA (unsigned)
+    needs: [analyze, test]
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+
+      - name: Generate platform scaffolding
+        run: flutter create --platforms=ios --org ${{ env.ORG_NAME }} --project-name ${{ env.PROJECT_NAME }} .
+
+      - name: Register .VCT document type in Info.plist
+        run: |
+          # Declares the custom UTI for .vct so iOS recognises VCT files
+          # (system file pickers grey out extensions without a UTI).
+          python3 scripts/fix_ios.py
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Generate app icon (shield on white)
+        run: dart run flutter_launcher_icons -f icon_ios.yaml
+
+      - name: Configure Xcode for unsigned build
+        run: |
+          cd ios
+          python3 -c "
+          import re
+
+          with open('Runner.xcodeproj/project.pbxproj', 'r') as f:
+              content = f.read()
+
+          # 1) Set DEVELOPMENT_TEAM everywhere (insert if missing, replace if present)
+          #    Use a dummy 10-char team ID to satisfy Flutter's check
+          if 'DEVELOPMENT_TEAM' in content:
+              content = re.sub(r'DEVELOPMENT_TEAM\s*=\s*[^;]*;', 'DEVELOPMENT_TEAM = 0000000000;', content)
+          else:
+              # Insert before every PRODUCT_BUNDLE_IDENTIFIER line
+              content = re.sub(
+                  r'(PRODUCT_BUNDLE_IDENTIFIER\s*=)',
+                  'DEVELOPMENT_TEAM = 0000000000; \\\\1',
+                  content
+              )
+
+          # 2) Clear CODE_SIGN_IDENTITY
+          content = re.sub(r'CODE_SIGN_IDENTITY\s*=\s*\"?[^;\"]*\"?;', 'CODE_SIGN_IDENTITY = \"\";', content)
+
+          # 3) Disable code signing requirement
+          if 'CODE_SIGNING_ALLOWED' not in content:
+              content = re.sub(
+                  r'(PRODUCT_BUNDLE_IDENTIFIER\s*=)',
+                  'CODE_SIGNING_ALLOWED = NO; \\\\1',
+                  content
+              )
+          else:
+              content = re.sub(r'CODE_SIGNING_ALLOWED\s*=\s*[^;]*;', 'CODE_SIGNING_ALLOWED = NO;', content)
+
+          # 4) Clear PROVISIONING_PROFILE
+          content = re.sub(r'PROVISIONING_PROFILE\s*=\s*\"?[^;\"]*\"?;', 'PROVISIONING_PROFILE = \"\";', content)
+
+          with open('Runner.xcodeproj/project.pbxproj', 'w') as f:
+              f.write(content)
+
+          print('Patched pbxproj: DEVELOPMENT_TEAM=0000000000, CODE_SIGNING_ALLOWED=NO, CODE_SIGN_IDENTITY=empty')
+          "
+
+      - name: Build iOS (unsigned)
+        run: |
+          # Try flutter build first; if it fails, use xcodebuild directly
+          flutter build ios --release --no-codesign --obfuscate --split-debug-info=./symbols || {
+            echo "=== flutter build ios failed, falling back to xcodebuild ==="
+            cd ios && pod install && cd ..
+            xcodebuild \
+              -workspace ios/Runner.xcworkspace \
+              -scheme Runner \
+              -configuration Release \
+              -sdk iphoneos \
+              -destination 'generic/platform=iOS' \
+              -derivedDataPath build/ios/derived \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY="" \
+              DEVELOPMENT_TEAM=0000000000 \
+              -quiet
+            mkdir -p build/ios/iphoneos
+            cp -r build/ios/derived/Build/Products/Release-iphoneos/Runner.app build/ios/iphoneos/
+          }
+
+      - name: Create IPA
+        run: |
+          mkdir -p Payload
+          APP_PATH=$(find build/ios/iphoneos -name "*.app" -maxdepth 1 | head -1)
+          if [ -z "$APP_PATH" ]; then
+            echo "ERROR: No .app found in build output"
+            find build/ios -name "*.app" -type d
+            exit 1
+          fi
+          echo "Found app: $APP_PATH"
+          cp -r "$APP_PATH" Payload/
+          zip -r VCTCrypt-iOS-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: VCTCrypt-iOS-IPA-unsigned
+          path: VCTCrypt-iOS-unsigned.ipa
+          retention-days: 90
+
+  # ============================================================
+  # Linux AppImage
+  # ============================================================
+  linux:
+    name: Linux AppImage
+    needs: [analyze, test]
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ninja-build libgtk-3-dev libblkid-dev liblzma-dev libfuse2 wget zsync
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+
+      - name: Generate platform scaffolding
+        run: flutter create --platforms=linux --org ${{ env.ORG_NAME }} --project-name ${{ env.PROJECT_NAME }} .
+
+      - name: Harden Linux runner (L2 RELRO + L5 no-display hint)
+        run: python3 scripts/harden_linux.py
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Linux
+        run: flutter build linux --release --obfuscate --split-debug-info=./symbols
+
+      - name: Create AppImage
+        env:
+          APPIMAGE_GPG_KEY: ${{ secrets.APPIMAGE_GPG_KEY }}
+        run: |
+          # Download appimagetool
+          wget -q https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool-x86_64.AppImage
+
+          # Set up AppDir structure
+          mkdir -p AppDir/usr/bin
+          cp -r build/linux/x64/release/bundle/* AppDir/usr/bin/
+
+          # Find the actual binary name
+          BINARY=$(find AppDir/usr/bin -maxdepth 1 -type f -executable ! -name "*.so" | head -1)
+          BINARY_NAME=$(basename "$BINARY")
+          echo "Found binary: $BINARY ($BINARY_NAME)"
+
+          # Generate 256x256 app icon (shield shape with "V" letter)
+          python3 -c "
+          import struct, zlib
+
+          def create_png(width, height, pixels):
+              def chunk(ctype, data):
+                  c = ctype + data
+                  return struct.pack('>I', len(data)) + c + struct.pack('>I', zlib.crc32(c) & 0xffffffff)
+
+              raw = b''
+              for y in range(height):
+                  raw += b'\x00'
+                  for x in range(width):
+                      raw += bytes(pixels[y * width + x])
+
+              ihdr = struct.pack('>IIBBBBB', width, height, 8, 6, 0, 0, 0)
+              return (b'\x89PNG\r\n\x1a\n' +
+                      chunk(b'IHDR', ihdr) +
+                      chunk(b'IDAT', zlib.compress(raw)) +
+                      chunk(b'IEND', b''))
+
+          W, H = 256, 256
+          px = []
+          cx, cy = 128, 128
+
+          # Shield polygon points (top-left, top-right, bottom)
+          for y in range(H):
+              for x in range(W):
+                  # Shield shape: top corners at (48,40),(208,40), narrows to (128,224)
+                  if y < 40 or y > 224:
+                      px.append((0,0,0,0))
+                      continue
+                  # interpolate shield width
+                  t = (y - 40) / 184.0
+                  half_w = int(80 * (1 - t * t * 0.3))
+                  if t > 0.85:
+                      half_w = int(half_w * (1 - (t - 0.85) / 0.15 * 0.8))
+                  if abs(x - cx) <= half_w:
+                      # Deep indigo gradient
+                      r = int(74 + (x - cx) * 0.3)
+                      g = int(20 + (y - cy) * 0.1)
+                      b = int(140 + (cx - x) * 0.3)
+                      r, g, b = max(0,min(255,r)), max(0,min(255,g)), max(0,min(255,b))
+
+                      # Draw 'V' shape
+                      vx = abs(x - cx)
+                      vy = y - 60
+                      if vy > 0 and vy < 130:
+                          # left stroke of V
+                          left_x = cx - vy * 0.6
+                          right_x = cx + vy * 0.6
+                          bottom_y = 60 + 100
+                          if y > bottom_y:
+                              t2 = (y - bottom_y) / 30.0
+                              left_x = cx - 60 * (1 - t2)
+                              right_x = cx + 60 * (1 - t2)
+                          stroke = 8
+                          if abs(x - left_x) < stroke or abs(x - right_x) < stroke:
+                              r, g, b = 255, 255, 255
+
+                      px.append((r, g, b, 255))
+                  else:
+                      px.append((0, 0, 0, 0))
+
+          with open('AppDir/vctcrypt.png', 'wb') as f:
+              f.write(create_png(W, H, px))
+          print('Icon generated: 256x256')
+          "
+
+          # Also install icon to standard locations
+          mkdir -p AppDir/usr/share/icons/hicolor/256x256/apps
+          cp AppDir/vctcrypt.png AppDir/usr/share/icons/hicolor/256x256/apps/vctcrypt.png
+
+          # Create .desktop file
+          cat > AppDir/vctcrypt.desktop <<DESKTOP
+          [Desktop Entry]
+          Name=VCTCrypt
+          Comment=VCT File Encryption Tool
+          Exec=$BINARY_NAME
+          Icon=vctcrypt
+          Terminal=false
+          Type=Application
+          Categories=Utility;System;
+          DESKTOP
+
+          # Create AppRun script (hardcode binary name at build time)
+          cat > AppDir/AppRun <<RUN
+          #!/bin/bash
+          HERE="\$(dirname "\$(readlink -f "\${0}")")"
+          exec "\${HERE}/usr/bin/$BINARY_NAME" "\$@"
+          RUN
+          chmod +x AppDir/AppRun
+
+          # Build AppImage (fallback to --appimage-extract-and-run if FUSE fails)
+          # v2.5.0 (L4): embed zsync update information so AppImageUpdate can
+          # find future releases; sign when an APPIMAGE_GPG_KEY secret exists.
+          UPDATE_INFO="gh-releases-zsync|11lzq11|vctcrypt-prism|latest|VCTCrypt-Linux-*.AppImage.zsync"
+          SIGN_ARGS=""
+          if [ -n "${APPIMAGE_GPG_KEY:-}" ]; then
+            printf '%s' "$APPIMAGE_GPG_KEY" | base64 -d > /tmp/appimage.key
+            gpg --batch --import /tmp/appimage.key
+            SIGN_ARGS="--sign"
+            echo "AppImage signing: enabled"
+          else
+            echo "AppImage signing: skipped (no APPIMAGE_GPG_KEY secret)"
+          fi
+          ARCH=x86_64 ./appimagetool-x86_64.AppImage $SIGN_ARGS -u "$UPDATE_INFO" AppDir VCTCrypt-Linux-x86_64.AppImage || \
+            ARCH=x86_64 ./appimagetool-x86_64.AppImage --appimage-extract-and-run $SIGN_ARGS -u "$UPDATE_INFO" AppDir VCTCrypt-Linux-x86_64.AppImage
+
+          # v2.5.0 (L4): publish a checksum users can verify even when the
+          # build is unsigned.
+          sha256sum VCTCrypt-Linux-x86_64.AppImage > VCTCrypt-Linux-x86_64.AppImage.sha256
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: VCTCrypt-Linux-AppImage
+          path: |
+            VCTCrypt-Linux-x86_64.AppImage
+            VCTCrypt-Linux-x86_64.AppImage.sha256
+            VCTCrypt-Linux-x86_64.AppImage.zsync
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ============================================================
+  # GitHub Release (on tag push)
+  # ============================================================
+  release:
+    name: Publish Release
+    needs: [android, windows, macos, ios, linux]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: artifacts
+
+      - name: List artifacts
+        run: find artifacts -type f | sort
+
+      - name: Generate SHA256SUMS.txt
+        run: |
+          # Hash every release asset into one checksum file. The in-app
+          # update check (update_checker._readChecksums) prefers a file
+          # whose name contains "sha256sums", so the expected checksum of
+          # the user's platform download can be shown in the update dialog
+          # (NEW-01).
+          shopt -s nullglob
+          mkdir -p release_assets
+          find artifacts -type f \( \
+            -name '*.apk' -o -name '*.zip' -o -name '*.dmg' -o \
+            -name '*.ipa' -o -name '*.AppImage' -o -name '*.sha256' -o \
+            -name '*.zsync' \) -exec cp {} release_assets/ \;
+          cd release_assets
+          sha256sum -- * > ../SHA256SUMS.txt
+          echo '--- SHA256SUMS.txt ---'
+          cat ../SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          name: VCTCrypt ${{ github.ref_name }}
+          prerelease: ${{ contains(github.ref_name, 'beta') || contains(github.ref_name, 'rc') || contains(github.ref_name, 'alpha') }}
+          body: |
+            ## VCTCrypt ${{ github.ref_name }} — prism_ui edition
+
+            This is the **prism_ui** build of VCTCrypt: every screen, control,
+            dialog, sheet, banner, text-selection menu and icon is rendered
+            with [prism_ui](https://github.com/chen08209/prism_ui) (iOS 27
+            style) instead of Material Design. The cryptography, file
+            formats and security fixes are unchanged from upstream VCTCrypt
+            v2.8.0.
+
+            ### Downloads
+            | Platform | File |
+            |----------|------|
+            | Windows | VCTCrypt-Windows-x64.zip |
+            | macOS | VCTCrypt-macOS.dmg |
+            | iOS (unsigned) | VCTCrypt-iOS-unsigned.ipa |
+            | Android | VCTCrypt-Android.apk |
+            | Linux | VCTCrypt-Linux-x86_64.AppImage |
+
+            ### UI port highlights
+            - 🎨 **prism_ui everywhere**: `PrismApp` + seeded HCT color schemes, `PrismScaffold` / `ScaffoldBar`, `NavigationDock` (mobile) and `NavigationSidebar` (desktop), prism buttons, cards, chips, segmented controls, switches, sliders, progress indicators, dialogs, sheets and banners
+            - ✍️ **Text controls**: prism `TextField` / `SelectableText` and prism's own long-press edit menu (Copy / Paste / Cut / Select all) with localized labels for all five UI languages
+            - 🖼️ **Custom glyphs**: every Material icon replaced by a glyph drawn on prism_ui's 24 dp `Glyph` engine (paths adapted from Lucide, ISC license)
+            - 🪟 **Liquid glass**: `LiquidGlassQuality.standard` enabled for prism's iOS 27 glass material (frost fallback when Impeller is unavailable)
+            - 🔒 **Unchanged core**: triple AES-256-GCM + PBKDF2 600K, V1–V4 compatibility, decoy/duress deniability, ML-KEM-768 hybrid keys, Secure Notes, checksum tool, update check
+
+            ### Licenses
+            - This repository: **AGPL-3.0** (inherited from VCTCrypt; compatible with prism_ui's GPL-3.0)
+            - UI library: **prism_ui** by chen08209 — GPL-3.0
+            - Glyph path data: **Lucide** — ISC
+            - Upstream: **VCTCrypt** by Tommy (`Tommyaaaa/vctcrypt`) — AGPL-3.0
+
+            No background networking. No analytics, no ads, no telemetry - keys
+            never leave your device. The only network request is the optional
+            Check for updates action (api.github.com), triggered by you.
+
+            ### Algorithm
+            VCT-Crypt v1.2: Triple AES-256-GCM + PBKDF2 (600K iterations), optional ML-KEM-768 (FIPS 203) hybrid envelope
+
+            Author: Tommy · prism_ui edition maintained at 11lzq11/vctcrypt-prism
+          files: |
+            artifacts/*/*.apk
+            artifacts/*/*.zip
+            artifacts/*/*.dmg
+            artifacts/*/*.ipa
+            artifacts/*/*.AppImage
+            artifacts/*/*.AppImage.zsync
+            artifacts/*/*.AppImage.sha256
+            SHA256SUMS.txt
+          fail_on_unmatched_files: false
+
+      # v2.7.8 (AA-01): embed the checksums INSIDE the release body so the
+      # in-app update check can show the expected SHA-256 from the release JSON
+      # it already fetched - no extra request, works on web and native alike.
+      # The block is an HTML comment, so it stays hidden on the release page.
+      - name: Embed checksums in release body
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          python3 - <<'PY'
+          import os, json, re, urllib.request
+          tag = os.environ['TAG']
+          tok = os.environ['GH_TOKEN']
+          repo = os.environ['GITHUB_REPOSITORY']
+          base = f"https://api.github.com/repos/{repo}"
+          hdr = {'Authorization': f'Bearer {tok}',
+                 'Accept': 'application/vnd.github+json'}
+          # GET works on the tags path; PATCH (edit) requires the numeric id.
+          rel = json.load(urllib.request.urlopen(
+              urllib.request.Request(f"{base}/releases/tags/{tag}", headers=hdr)))
+          rid = rel['id']
+          body = rel.get('body') or ''
+          with open('SHA256SUMS.txt') as f:
+              sums = f.read().strip()
+          block = '<!--SHA256SUMS\n' + sums + '\n-->'
+          if block in body:
+              print('checksum block up to date')
+          else:
+              # Drop any STALE block, then append the current one. This keeps
+              # the step idempotent across workflow re-runs and asset rebuilds
+              # (AB-04: a re-run with new hashes must not leave the old ones).
+              cleaned = re.sub(r'\n*<!--SHA256SUMS.*?-->\n*', '\n\n', body,
+                               flags=re.S).rstrip()
+              new_body = cleaned + '\n\n' + block + '\n'
+              patch = urllib.request.Request(
+                  f"{base}/releases/{rid}", method='PATCH',
+                  data=json.dumps({'body': new_body}).encode(),
+                  headers={**hdr, 'Content-Type': 'application/json'})
+              urllib.request.urlopen(patch)
+              print('checksums embedded in release body')
+          PY
+

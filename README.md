@@ -1,0 +1,131 @@
+# VCTCrypt — prism_ui edition
+
+Triple AES-256-GCM file encryption with a modern Flutter **prism_ui** (iOS 27 style) interface — one codebase, five platforms: Windows, macOS, Linux, Android, iOS.
+
+三重 AES-256-GCM 文件加密工具，界面基于 Flutter **prism_ui**（iOS 27 风格），一套代码支持 Windows / macOS / Linux / Android / iOS。
+
+> **About this edition**: a UI-only port of [Tommyaaaa/vctcrypt](https://github.com/Tommyaaaa/vctcrypt) v2.8.0. Every screen, control, dialog, sheet, banner, text-selection menu (Copy / Paste / Cut …) and icon is rendered with [prism_ui](https://github.com/chen08209/prism_ui) instead of Material Design. The cryptography, file formats and security behaviour are unchanged.
+>
+> **License**: **AGPL-3.0** (inherited from VCTCrypt and compatible with prism_ui's GPL-3.0). See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Features
+
+- **Checksum / hash tool** (v2.3.0): compute SHA-256 / SHA-512 / SHA-3-256 of any file — streamed, so huge files work without filling memory — and compare it against an expected value to verify integrity
+- **Multilingual policies** (v2.3.0): Privacy Policy and Terms of Use are fully translated into all five UI languages
+- **Five UI languages** (English / 简体中文 / Français / Deutsch / Tiếng Việt) · v2.7.6 replaced the Chữ Nôm locale with Vietnamese and removed the bundled TH-Feon font (~25 MB smaller builds)
+- **Vertical language picker** (v2.2.5): the Settings language selector is a vertical list, so every language name reads in full horizontally
+- **In-app update check** (v2.7.6, hardened in v2.7.7 / v2.7.8): Settings → Check for updates queries the latest GitHub release and shows the version, notes, a download link and the asset's published SHA-256; it is the only network request the app ever makes, and only when you tap it. v2.7.7 validates every URL against an allow-list, disables redirects on native, sanitizes the response text and size-caps the body. v2.7.8 reads the SHA-256 from the release notes the app already fetched (so it shows on every platform with no extra request) and offers an optional `gh.dpik.top` mirror download for when GitHub is slow or blocked
+- **v2.7.7 security hardening**: release version comparison uses an anchored regex with pre-release ordering; a CI gate asserts every English string has a Vietnamese translation (no silent English fallback); a V1 wrong password now does equal PBKDF2 work to a correct one; web file names strip bidi/zero-width/control characters and decrypted plaintext is zeroized after download
+- **v2.7.8 follow-ups**: the web same-path check is now genuinely case-sensitive (matching the case-sensitive in-memory store); release notes keep their line breaks; the update URL allow-list resolves `..` before matching; the update response is read as a size-capped stream
+- **v2.7.9 follow-ups**: the privacy policy discloses the optional third-party mirror (gh.dpik.top) in all five languages and the mirror button only appears when a SHA-256 is shown; the update check uses one overall deadline so a slow response cannot hang it; the mirror URL allow-list requires an exact prefix and rejects `..`; CI re-embeds checksums when they change (no stale hashes); the update dialog strips raw Markdown tables/headings; tests now cover the checksum parser, mirror allow-list and case-sensitive path check
+- **v2.7.10 attacker-perspective fixes**: new V4 files commit the decoy slot's exact length and bytes into the real partition's authentication, so a keyless trim/append (or any decoy byte flip) can no longer leave the real payload readable while breaking the decoy (AD-01); panic lock / auto-lock clears the result card, output path and web plaintext on Encrypt and Decrypt (AD-02); malformed length fields are reported as CORRUPT instead of leaking raw exception text (AD-06); V3 rejects trailing bytes after the tag (AD-10); generated key names are sanitised and cut on a UTF-8 boundary (AD-05); the web store is capped at 64 MB per file / 128 MB total (AD-04); Android sets `allowBackup=false` and `FLAG_SECURE` (AD-07); the workflow runs read-only except the release job (AD-03)
+- **v2.8.0 audit follow-ups**: every Help & Usage entry is now translated into Vietnamese, French and German instead of falling back to Chinese; the remaining four raw-exception paths are closed (encrypt, hybrid encrypt, private-key decrypt, notes decrypt); the web picker applies 64 MB to plaintext and 160 MB to `.VCT` containers, refuses over-budget picks with a message and never evicts a file a screen still holds; all decrypted outputs are tracked and wiped when the screen closes or resets; read/write failures report `IO_ERROR` and V3 trailing bytes report `TRAILING_DATA`; GitHub actions are pinned to commit SHAs and `unzip` to 6.0; notes decrypt as strict UTF-8; Windows-invalid key file names are repaired
+- **Verification-key hardening** (v2.1.0): the password verification key now uses the same 600K PBKDF2 iterations as the encryption keys, so offline password guessing is no easier than attacking the files themselves; files written by older versions remain fully compatible via automatic legacy fallback
+- **Faster crypto on mobile** (v2.1.0): platform-native acceleration — Android gets native PBKDF2 and AES-GCM, iOS/macOS get native AES-GCM, desktop moves crypto off the UI thread. Same algorithms, same output
+- **Triple AES-256-GCM** (`VCT-Crypt`): three independent key layers, PBKDF2-SHA256 with 600,000 iterations
+- **Recipient keys / ML-KEM-768** (v1.6.0): optional post-quantum encryption (NIST FIPS 203). Generate a key pair on the Keys tab, encrypt to someone's `.vctpub` public key, open files with your `.vctkey` private key. The password becomes optional - dual-channel or key-only files
+- **Decoy partition** (v1.1.0): a second password reveals an innocent decoy file instead of the real one
+- **Duress password** (v1.1.0): entering it during decryption permanently shreds the encrypted file
+- **Deniable by design**: every V2 file always contains all three slots — nobody can prove a decoy or duress password exists
+- **Secure shred** (v1.1.0): overwrite the original with random data after verified encryption
+- **Auto-lock** (v1.1.0): clear entered passwords after inactivity (1/5/10/30 min)
+- **Password generator** (v1.2.0): CSPRNG-based, per-class guarantees, live strength estimation
+- **File inspector** (v1.2.0): read .VCT header metadata without any password (format, sizes, algorithm) — never leaks slot usage
+- **Usage statistics** (v1.2.0): local-only counters (files, bytes, decoys, duress triggers); no names, no paths, no telemetry
+- **Panic lock** (v1.2.0): one tap wipes every password field in the app
+- **Onboarding & help center** (v1.3.0): a 4-page first-launch guide plus an expandable FAQ covering every feature
+- **Batch encryption** (v1.3.0): encrypt many files in one run with per-file results and retry-friendly failures
+- **Clipboard auto-clear** (v1.3.0): KeePass-style — copied passwords are wiped from the clipboard automatically
+- **Personalization** (v1.3.0): 8 accent colors, choice of start page, bilingual UI
+- **iOS Files app fix + share sheet** (v1.4.0): outputs now use atomic writes (temp file + rename) so iOS's Files app reliably shows them in *On My iPhone → VCTCrypt*; a share/save button on the result cards stores files anywhere via the system sheet
+- **App icon & name** (v1.4.0): shield icon, black on white; display name unified to VCTCrypt on all platforms
+- **Other section** (v2.0.0): About (icon, name, website, author, AGPL-3.0 license), Donate (bundled Alipay QR — "free, open-source, ad-free; donate to support development"), Policies & Terms (bundled privacy policy and terms of use), and a full Changelog
+- **Multilingual UI** (v2.2.5): English · 简体中文 · Français · Deutsch · Tiếng Việt (v2.7.6), light / dark / system themes
+- **Desktop & mobile layouts**: NavigationRail on wide screens, NavigationBar on phones; drag-and-drop on desktop
+
+## File format
+
+| Version | Magic | Notes |
+|---------|-------|-------|
+| V1 | `VCTCRYPT1\0\0\0` | Classic triple-GCM format, byte-compatible with the CLI releases |
+| V2 | `VCTCRYPT2\0\0\0` | Adds always-present decoy + duress slots (332-byte header) |
+| V3 | `VCTCRYPT3\0\0\0` | Hybrid envelope: random CEK wrapped by password and/or ML-KEM-768 recipient key (1394-byte header) |
+| V4 | `VCTCRYPT4\0\0\0` | Authenticated header + HKDF key split; current default (334-byte header) |
+
+The V1 and V2 formats are fully interoperable: VCTCrypt decrypts both. Since v2.5.0 every file is written as **V4**; V3 is produced only when you encrypt to a recipient key and is opened with the recipient private key (and optionally the password).
+
+The **runtime performs no background network requests**. The only request is the optional *Check for updates* action (v2.7.6), which you trigger yourself and which contacts `https://api.github.com`; the web build's CSP allows only `'self'`, `blob:` and that host. Those security headers ship in [`web/_headers`](web/_headers), which the official Cloudflare Pages deployment honours; a static host that ignores that file (e.g. plain GitHub Pages) will not apply them, so deploy behind a host/CDN that does. The old translation tooling that contacted MyMemory / Google was removed in v2.7.6.
+
+## Testing
+
+The ML-KEM-768 implementation is cross-validated against Go's standard library (`crypto/mlkem`, FIPS 203): the same seed derives the same keys, Dart↔Go encapsulation/decapsulation agree, and tampered ciphertexts are implicitly rejected. Deterministic KAT vectors are checked in via `test/mlkem768_kat.json` (generated by `tool/mlkem_interop.dart`).
+
+```bash
+flutter test          # KAT + key containers + V1/V3 roundtrips + H1/H2 security tests
+```
+
+## Known limitations
+
+- **V3 header flags** are stored in plaintext, and the Settings screen shows whether duress/decoy features are in use. This only matters if an adversary has physical access to your unlocked device; the ciphertext itself is unaffected.
+- **Decoy of a very small file**: H2 makes the filler partition match the *real* partition, but if a decoy *is* configured and is much smaller than the real file, the length difference can still hint at it. Encrypt a decoy of similar size if that matters to you.
+- **Plaintext length is visible (AD-09)**: the real ciphertext length (`realCtLen`) is stored in the header and shown by the file inspector, so the exact size of the real payload is not hidden. The ±20 % filler jitter in H2 only hides *whether* a decoy exists. If you need to hide the size, pad the input before encrypting; this is an explicit design trade-off, not a bug.
+
+## Building
+
+Automated builds for all five platforms run on GitHub Actions (`.github/workflows/build.yml`): Windows EXE, macOS DMG, iOS IPA (unsigned), Android APK, Linux AppImage.
+
+Local development:
+
+```bash
+flutter pub get
+flutter run          # or: flutter run -d windows / macos / linux / chrome
+```
+
+## Version history
+
+- **2.7.6** — **Vietnamese UI & policies** replace the Chữ Nôm locale; the bundled TH-Feon font is gone (~25 MB smaller builds, no extra font download) · **in-app update check** (Settings → Check for updates) queries the latest GitHub release on demand and links to the download — still no background networking · security fixes from the v2.7.5 re-test: **Y-01** shred verification no longer rejects valid small files · **Y-02** V3 always writes the same flags byte, so the ciphertext does not reveal which unlock channel exists · **Y-03** near-repeat passwords (`1aaaaaaaa`) are no longer rated strong · **Y-04** key-file name length is validated by UTF-8 bytes · **Y-06** encryption/decryption refuse an output path that resolves to the input (including symlinks) · **Y-07** key names truncate on a UTF-8 boundary · **Y-08** decoy shred verification compares the recovered plaintext · **Y-09** the key-generation dialog respects panic lock · **Y-10** atomic writes never delete the target before the new file is in place · **Y-16** the donate QR is shared from memory instead of a temp file · **Y-18** I/O errors during verification no longer delete the output · **Y-19** the V1 tag comparison is constant-time · removed the old translation tooling under `tool/` · fully backward compatible
+- **2.6.0** — Security fixes from the v2.5.0 audit: **V-01/V-02/V-10** the V4 header now also authenticates the partition slot, the on-disk version/flags bytes and the duress slot (layout 0x02), so slot swaps and grafted duress slots are rejected · **V-03** recipient fingerprint must be confirmed before encrypting to a `.vctpub` · **V-04/V-05** Secure Note temp files moved to a private 0700 directory with random O_EXCL names and encrypted outputs are named `vct-<32 hex>.VCT` · **V-06** ML-KEM paths enforce size ceilings · **V-08** passwords are counted in Unicode code points with an 8-character minimum · **V-13** duress shred I/O no longer scales with file size · **V-14** private-key containers authenticate the embedded key name and require an 8-character wrap password · **V-16** bidi/zero-width characters stripped from decrypted names · files written by v2.5.0 (layout 0x01) and older still open
+- **2.5.0** — New **V4 format**: header fields are authenticated as AES-GCM AAD (**H5**), so tampering with length/flags/salt is detected · **M3** one PBKDF2 + HKDF key split makes encryption/decryption ~3× faster with unchanged attacker cost · **H3** settings no longer display decoy/duress/shred counters · **H4** inspector no longer reveals unlock channels · **M6** 64-bit key fingerprints · **M1/M5** honest shredding (overwrite + unlink, documented limits) · **M2** 64 MB input ceiling with a clear message · **M4** decoy/duress/V1 tests · **L2/L4/L5** Linux RELRO/BIND_NOW, AppImage zsync info + SHA-256 + optional signature, no-display message · older V1/V2/V3 files still open; new V4 files are not readable by older releases
+- **2.4.0** — Security: **H1** decrypted file names are sanitized to a safe basename with a directory guard, closing the Zip Slip / CWE-73 arbitrary-write path · Security: **H2** the filler partition is now sized like the real one (±20%), so file size no longer reveals whether a decoy or duress password is set · desktop no longer silently overwrites existing files · fully backward compatible (files without a decoy are now ~2× larger)
+- **2.3.1** — Han-Nom (𡸨喃) UI and Policies & Terms rewritten as genuine Chữ Nôm via a free translation API: Vietnamese grammar and word order instead of a word-for-word Chinese rendering · fully backward compatible
+- **2.3.0** — New checksum tool (SHA-256 / SHA-512 / SHA-3-256, streamed, compare against expected value) · Policies & Terms fully translated into all five UI languages · fully backward compatible
+- **2.2.5** — Han-Nom UI rewritten as genuine 𡸨喃 (Chữ Nôm): Vietnamese grammar and word order, not Traditional Chinese · Settings language picker is a vertical list with full horizontal names · fully backward compatible
+- **2.2.1** — Five UI languages (English / 简体中文 / Français / Deutsch / 漢喃文) · bundled Tianheng font TH-Feon renders Han-Nom and extended CJK glyphs (Ext B–F) · Chinese text two weight steps bolder · fully backward compatible
+- **2.1.0** — Verification-key hardening (600K PBKDF2, legacy files auto-supported) · platform-native crypto acceleration on mobile · bolder typography · license corrected to AGPL-3.0
+- **2.0.0** — New "Other" section (About / Donate / Policies & Terms / Changelog) · LICENSE file added · feature-set milestone
+- **1.6.0** — Optional post-quantum encryption: ML-KEM-768 (FIPS 203) recipient keys. New Keys tab (generate/import/share/delete `.vctpub` / `.vctkey`), encrypt to a public key with optional password (dual-channel or key-only V3 files), decrypt with your private key. Cross-validated against Go's `crypto/mlkem` with checked-in KAT vectors
+- **1.5.0** — Secure Notes · password strength meter · desktop shortcuts · full-width share button
+- **1.4.0** — iOS Files app visibility fix (atomic writes) · share/save sheet on mobile · new app icon (black shield on white) · display name VCTCrypt
+- **1.3.0** — Onboarding guide & help center · batch encryption · clipboard auto-clear · accent colors · start page preference
+- **1.2.0** — Password generator with strength meter · passwordless .VCT file inspector · local usage statistics · panic lock
+- **1.1.0** — Decoy partition · duress password · secure shred · auto-lock · V2 file format
+- **1.0.x** — Flutter rewrite (Win32 GUI → modern UI), five-platform CI, V1/CLI format compatibility
+
+## License
+
+This project is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)** — see [LICENSE](LICENSE). You are free to use, study, modify and redistribute it; modified versions must be released under the same license, and if you offer it as a network service you must make the source code available to those users.
+
+The user interface is built on **prism_ui** (GPL-3.0). The GPLv3 and AGPLv3 are compatible in the direction used here (GPLv3 code may be combined into an AGPLv3 work), so the combined work is distributed under AGPL-3.0. Full attribution and third-party license texts are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+### Building
+
+Requires Flutter 3.50.3 (Dart 3.14). The platform directories (`android/`, `ios/`, `macos/`, `windows/`, `linux/`) are generated in CI by `flutter create`; build them locally with:
+
+```bash
+flutter pub get
+flutter create --platforms=android,ios,macos,windows,linux --org com.tommy --project-name vctcrypt .
+flutter test
+```
+
+> The browser/web build is not part of the released artifacts of this edition.
+
+### Credits
+
+- **VCTCrypt** — original project by Tommy ([Tommyaaaa/vctcrypt](https://github.com/Tommyaaaa/vctcrypt)), AGPL-3.0
+- **prism_ui** — UI library by chen08209 ([chen08209/prism_ui](https://github.com/chen08209/prism_ui)), GPL-3.0
+- **Lucide** — glyph path data, ISC License
+
+
+## Author
+
+Tommy
