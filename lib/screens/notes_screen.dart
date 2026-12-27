@@ -332,6 +332,7 @@ class _NotesScreenState extends State<NotesScreen> {
               ),
               const SizedBox(height: 16),
               VctGlassCard(
+                liquid: true,
                 padding: const EdgeInsets.all(16),
                 child: _encryptMode
                     ? _buildEncryptForm(theme, strings)
@@ -490,6 +491,7 @@ class _NotesScreenState extends State<NotesScreen> {
         : theme.colorScheme.onPrimaryContainer;
 
     return VctGlassCard(
+      liquid: true,
       tint: color,
       padding: const EdgeInsets.all(16),
       child: Column(

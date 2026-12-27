@@ -88,8 +88,52 @@ class SettingsScreen extends StatelessWidget {
                 onChanged: appState.changeTheme,
               ),
               const SizedBox(height: 16),
+              // Liquid-glass strength: off / frosted / liquid.
+              VctGlassCard(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        GlyphIcon(
+                          VctGlyphs.auto_mode,
+                          size: 20,
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            strings.glassLabel,
+                            style: theme.textTheme.titleSmall,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      strings.glassHint,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SegmentedControl<int>(
+                      segments: [
+                        (0, strings.glassOff),
+                        (1, strings.glassFrosted),
+                        (2, strings.glassLiquid),
+                      ],
+                      value: appState.glassIndex,
+                      onChanged: appState.setGlassIndex,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
               // v1.3.0: accent (seed) color picker
               VctGlassCard(
+                liquid: true,
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

@@ -8,7 +8,7 @@ Triple AES-256-GCM file encryption with a modern Flutter **prism_ui** (iOS 27 st
 >
 > **License**: **AGPL-3.0** (inherited from VCTCrypt and compatible with prism_ui's GPL-3.0). See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 >
-> **Package id**: `io.github.lzq11.vctcrypt` (Android application id, iOS/macOS bundle id) — distinct from upstream's `com.tommy.vctcrypt` so both editions can be installed side by side. Liquid glass is used across the app: floating glass navigation dock with content flowing beneath it, glass cards/panels, and prism's glass dialogs, sheets, menus, banners and controls.
+> **Package id**: `io.github.lzq11.vctcrypt` (Android application id, iOS/macOS bundle id) — distinct from upstream's `com.tommy.vctcrypt` so both editions can be installed side by side. Liquid glass is used across the app: floating glass navigation dock with content flowing beneath it, glass cards/panels, and prism's glass dialogs, sheets, menus, banners and controls. A soft coloured ambient backdrop gives the glass real refraction to bend, and **Settings → Theme → Liquid glass** switches between Off / Frosted (fastest) / Liquid (full refraction + dispersion). Every icon — including the five bottom-bar icons — comes from Lucide SVG paths rendered on prism_ui's 24 dp glyph engine.
 
 ## Features
 

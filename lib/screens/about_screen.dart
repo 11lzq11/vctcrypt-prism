@@ -116,6 +116,7 @@ class AboutScreen extends StatelessWidget {
 
                 // ---- Algorithm summary ----
                 VctGlassCard(
+                  liquid: true,
                   tint: scheme.secondaryContainer,
                   padding: const EdgeInsets.all(16),
                   child: Column(
@@ -149,6 +150,7 @@ class AboutScreen extends StatelessWidget {
 
                 // ---- Local-only note ----
                 VctGlassCard(
+                  liquid: true,
                   tint: scheme.tertiaryContainer,
                   padding: const EdgeInsets.all(16),
                   child: Row(

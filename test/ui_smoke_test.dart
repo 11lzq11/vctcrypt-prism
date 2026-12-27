@@ -14,7 +14,12 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  Future<void> pumpApp(WidgetTester tester, Size size, int tab) async {
+  Future<void> pumpApp(
+    WidgetTester tester,
+    Size size,
+    int tab, {
+    int glassIndex = 1,
+  }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -24,6 +29,7 @@ void main() {
       initialAutoLockMinutes: -1,
       initialStartTab: tab,
       initialOnboarded: true,
+      initialGlassIndex: glassIndex,
     ));
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 600));
@@ -76,5 +82,24 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(tester.takeException(), isNull);
     expect(find.text(s.helpTitle), findsWidgets);
+  });
+
+  testWidgets('glass strength tiers build and persist', (tester) async {
+    await pumpApp(tester, const Size(400, 800), 4);
+    final s = AppStrings.of(AppLanguage.english);
+    for (final label in [s.glassLiquid, s.glassOff, s.glassFrosted]) {
+      final segment = find.text(label).first;
+      await tester.ensureVisible(segment);
+      await tester.tap(segment);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.takeException(), isNull);
+    }
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getInt('glass'), 1);
+  });
+
+  testWidgets('liquid tier renders the encrypt screen', (tester) async {
+    await pumpApp(tester, const Size(400, 800), 0, glassIndex: 2);
+    expect(tester.takeException(), isNull);
   });
 }

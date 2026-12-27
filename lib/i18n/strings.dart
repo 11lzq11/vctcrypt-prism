@@ -60,6 +60,11 @@ class AppStrings {
   static const Map<String, String> _vi = {
     'Could not read or write the file. Check free space and permissions.':
         'Không thể đọc hoặc ghi tệp. Hãy kiểm tra dung lượng trống và quyền truy cập.',
+    'Liquid glass': 'Kính lỏng',
+    'Controls how much the glass refracts the background. Frosted is the smoothest; Liquid adds full refraction and color dispersion.':
+        'Điều chỉnh mức kính khúc xạ nền. "Mờ" mượt nhất; "Lỏng" thêm khúc xạ và tán sắc đầy đủ.',
+    'Frosted': 'Mờ',
+    'Liquid': 'Lỏng',
     'This file has extra bytes after the encrypted body, so it was not decrypted. Ask the sender to re-export it with a current version.':
         'Tệp có thêm byte sau phần nội dung đã mã hóa nên không được giải mã. Hãy đề nghị người gửi xuất lại bằng phiên bản hiện tại.',
     'File is too large to load in the browser (64 MB for files to encrypt, 160 MB for .VCT containers).':
@@ -1184,6 +1189,17 @@ class AppStrings {
   String get themeLight => tr('Light', '浅色', 'Clair', 'Hell', '明');
   String get themeDark => tr('Dark', '深色', 'Sombre', 'Dunkel', '暗');
   String get themeSystem => tr('System', '跟随系统', 'Système', 'System', '隨系統');
+  String get glassLabel =>
+      tr('Liquid glass', '液态玻璃', 'Verre liquide', 'Flüssigglas', 'Kính lỏng');
+  String get glassHint => tr(
+      'Controls how much the glass refracts the background. Frosted is the smoothest; Liquid adds full refraction and color dispersion.',
+      '调节液态玻璃的折射与通透程度。“磨砂”最流畅，“液态”带完整折射与色散。',
+      'Règle la réfraction du verre. « Dépoli » est le plus fluide ; « Liquide » ajoute réfraction et dispersion complètes.',
+      'Steuert die Lichtbrechung des Glases. „Frost“ ist am flüssigsten; „Flüssig“ bringt volle Brechung und Dispersion.',
+      'Điều chỉnh độ khúc xạ của kính. "Mờ" mượt nhất; "Lỏng" thêm khúc xạ và tán sắc đầy đủ.');
+  String get glassOff => tr('Off', '关闭', 'Désactivé', 'Aus', 'Tắt');
+  String get glassFrosted => tr('Frosted', '磨砂', 'Dépoli', 'Frost', 'Mờ');
+  String get glassLiquid => tr('Liquid', '液态', 'Liquide', 'Flüssig', 'Lỏng');
   String get securitySection =>
       tr('Security', '安全', 'Sécurité', 'Sicherheit', '保密');
   String get autoLockLabel => tr('Auto-lock', '自动锁定',

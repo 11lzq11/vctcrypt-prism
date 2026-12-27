@@ -80,6 +80,7 @@ class DonateScreen extends StatelessWidget {
 
                 // ---- Alipay QR code ----
                 VctGlassCard(
+                  liquid: true,
                   padding: const EdgeInsets.all(20),
                   child: Column(
                     children: [

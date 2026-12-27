@@ -939,6 +939,7 @@ class _EncryptScreenState extends State<EncryptScreen> {
               if (_resultText != null) ...[
                 const SizedBox(height: 8),
                 VctGlassCard(
+                  liquid: true,
                   tint: _isError
                       ? theme.colorScheme.errorContainer
                       : theme.colorScheme.primaryContainer,

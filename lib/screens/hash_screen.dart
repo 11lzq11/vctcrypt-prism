@@ -195,6 +195,7 @@ class _HashScreenState extends State<HashScreen> {
 
                 // ---- file picker ----
                 VctGlassCard(
+                  liquid: true,
                   padding: const EdgeInsets.all(20),
                   onTap: _busy ? null : _pickFile,
                   child: Row(
@@ -281,6 +282,7 @@ class _HashScreenState extends State<HashScreen> {
                 if (_hash != null) ...[
                   const SizedBox(height: 16),
                   VctGlassCard(
+                    liquid: true,
                     padding: const EdgeInsets.all(16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

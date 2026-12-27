@@ -44,6 +44,7 @@ class HelpScreen extends StatelessWidget {
         children: [
           // Local-only banner
           VctGlassCard(
+            liquid: true,
             tint: theme.colorScheme.secondaryContainer,
             padding: const EdgeInsets.all(16),
             child: Row(

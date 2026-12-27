@@ -58,6 +58,8 @@ void main() async {
   }
   final clipboardClearSeconds = prefs.getInt('clipClear') ?? 30;
   final onboarded = prefs.getBool('onboarded') ?? false;
+  // Liquid-glass strength: 0 = off, 1 = frosted (fast), 2 = liquid (full).
+  final glassIndex = prefs.getInt('glass') ?? 1;
 
   runApp(VCTCryptApp(
     initialLang: _langFromCode(langCode),
@@ -68,6 +70,7 @@ void main() async {
     initialStartTab: startTab,
     initialClipboardClearSeconds: clipboardClearSeconds,
     initialOnboarded: onboarded,
+    initialGlassIndex: glassIndex,
   ));
 }
 
@@ -97,6 +100,7 @@ class VCTCryptApp extends StatefulWidget {
   final int initialStartTab;
   final int initialClipboardClearSeconds;
   final bool initialOnboarded;
+  final int initialGlassIndex;
 
   const VCTCryptApp({
     super.key,
@@ -107,6 +111,7 @@ class VCTCryptApp extends StatefulWidget {
     this.initialStartTab = 0,
     this.initialClipboardClearSeconds = 30,
     this.initialOnboarded = false,
+    this.initialGlassIndex = 1,
   });
 
   @override
@@ -127,6 +132,7 @@ class _VCTCryptAppState extends State<VCTCryptApp> {
   late int _startTab;
   late int _clipboardClearSeconds;
   late bool _onboarded;
+  late int _glassIndex;
   late SharedPreferences _prefs;
   Timer? _idleTimer;
   Timer? _clipboardTimer;
@@ -145,6 +151,7 @@ class _VCTCryptAppState extends State<VCTCryptApp> {
     _startTab = widget.initialStartTab;
     _clipboardClearSeconds = widget.initialClipboardClearSeconds;
     _onboarded = widget.initialOnboarded;
+    _glassIndex = widget.initialGlassIndex;
     _loadPrefs();
     _resetIdleTimer();
   }
@@ -168,7 +175,15 @@ class _VCTCryptAppState extends State<VCTCryptApp> {
   int get startTab => _startTab;
   int get clipboardClearSeconds => _clipboardClearSeconds;
   bool get onboarded => _onboarded;
+  int get glassIndex => _glassIndex;
   AppStrings get strings => AppStrings.of(_lang);
+
+  /// Liquid-glass strength: off / frosted (standard) / liquid (ultra).
+  LiquidGlassQuality? get glassQuality => switch (_glassIndex) {
+        0 => null,
+        1 => LiquidGlassQuality.standard,
+        _ => LiquidGlassQuality.ultra,
+      };
 
   Future<void> changeLanguage(AppLanguage lang) async {
     setState(() => _lang = lang);
@@ -178,6 +193,11 @@ class _VCTCryptAppState extends State<VCTCryptApp> {
   Future<void> changeTheme(int index) async {
     setState(() => _themeIndex = index);
     await _prefs.setInt('theme', index);
+  }
+
+  Future<void> setGlassIndex(int index) async {
+    setState(() => _glassIndex = index.clamp(0, 2));
+    await _prefs.setInt('glass', _glassIndex);
   }
 
   Future<void> setAutoLockMinutes(int minutes) async {
@@ -307,7 +327,7 @@ class _VCTCryptAppState extends State<VCTCryptApp> {
         Locale('vi'),
       ],
       localizationsDelegates: const [VctLocalizationsDelegate()],
-      liquidGlass: LiquidGlassQuality.standard,
+      liquidGlass: glassQuality,
       builder: (context, child) {
         final size = MediaQuery.sizeOf(context);
         return ViewScope(

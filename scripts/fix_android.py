@@ -220,6 +220,28 @@ manifest_verify = read(MANIFEST) or ""
 if 'android:allowBackup="false"' not in manifest_verify:
     errors.append("allowBackup=false not verified in AndroidManifest.xml")
 
+# ---------------------------------------------------------------
+# 5b) Impeller for liquid-glass refraction (v2.8.0 prism edition)
+#     prism_ui bends glass only when Impeller's shader filters are
+#     available; force the Impeller backend on Android so the
+#     refraction/dispersion shader always runs.
+# ---------------------------------------------------------------
+manifest = read(MANIFEST)
+if manifest is not None:
+    impeller_name = "io.flutter.embedding.android.EnableImpeller"
+    if impeller_name not in manifest:
+        manifest = manifest.replace(
+            "</application>",
+            '        <meta-data android:name="' + impeller_name +
+            '" android:value="true" />\n    </application>',
+            1,
+        )
+        write(MANIFEST, manifest)
+
+manifest_verify = read(MANIFEST) or ""
+if "io.flutter.embedding.android.EnableImpeller" not in manifest_verify:
+    errors.append("EnableImpeller meta-data not verified in AndroidManifest.xml")
+
 sealed_ok = False
 for act in glob.glob("android/app/src/main/kotlin/**/MainActivity.kt",
                      recursive=True):

@@ -496,6 +496,7 @@ class _KeysScreenState extends State<KeysScreen> {
 
               // Intro / how it works
               VctGlassCard(
+                liquid: true,
                 tint: theme.colorScheme.secondaryContainer,
                 padding: const EdgeInsets.all(16),
                 child: Row(

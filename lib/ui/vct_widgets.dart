@@ -150,9 +150,105 @@ class _VctScaffoldState extends State<VctScaffold> {
       footInset: effectiveFootInset,
       body: Surface(
         color: SurfaceLevel.page.colorOf(scheme),
-        child: SafeArea(
-          bottom: foot == null,
-          child: widget.body,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            const VctBackdrop(),
+            SafeArea(
+              bottom: foot == null,
+              child: widget.body,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Soft coloured ambient light behind every page.
+///
+/// Liquid glass bends whatever lies behind it; over a flat surface the
+/// refraction has nothing to show and cards vanish into the page. These
+/// low-cost gradients give the glass colour and contrast to refract while
+/// staying light enough to sit behind scrolling content.
+class VctBackdrop extends StatelessWidget {
+  const VctBackdrop({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = context.colorScheme;
+    final dark = scheme.brightness == Brightness.dark;
+    final base = SurfaceLevel.page.colorOf(scheme);
+    Color mix(Color c, double a) =>
+        Color.alphaBlend(c.withValues(alpha: a), base);
+    Widget blob(Color color, double alpha) => DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: RadialGradient(
+          colors: [
+            color.withValues(alpha: alpha),
+            color.withValues(alpha: alpha * 0.55),
+            color.withValues(alpha: 0),
+          ],
+          stops: const [0, 0.55, 1],
+        ),
+      ),
+    );
+    return IgnorePointer(
+      child: RepaintBoundary(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                mix(scheme.primary, dark ? 0.24 : 0.16),
+                base,
+                mix(scheme.tertiary, dark ? 0.20 : 0.14),
+              ],
+              stops: const [0, 0.5, 1],
+            ),
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final w = constraints.maxWidth;
+              final h = constraints.maxHeight;
+              final s = math.max(w, h);
+              return Stack(
+                clipBehavior: Clip.hardEdge,
+                children: [
+                  Positioned(
+                    left: -w * 0.22,
+                    top: -h * 0.12,
+                    width: w * 0.85,
+                    height: w * 0.85,
+                    child: blob(scheme.primary, dark ? 0.40 : 0.30),
+                  ),
+                  Positioned(
+                    right: -w * 0.28,
+                    top: h * 0.12,
+                    width: w * 0.80,
+                    height: w * 0.80,
+                    child: blob(scheme.secondary, dark ? 0.34 : 0.26),
+                  ),
+                  Positioned(
+                    left: w * 0.05,
+                    bottom: -h * 0.16,
+                    width: w * 0.72,
+                    height: w * 0.72,
+                    child: blob(scheme.tertiary, dark ? 0.34 : 0.24),
+                  ),
+                  Positioned(
+                    left: w * 0.30,
+                    top: h * 0.30,
+                    width: s * 0.38,
+                    height: s * 0.38,
+                    child: blob(scheme.primary, dark ? 0.22 : 0.14),
+                  ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
@@ -284,10 +380,44 @@ class _VctExpansionState extends State<VctExpansion> {
 Future<T?> pushVctPage<T>(BuildContext context, Widget page) =>
     BaseNavigator.push<T>(context, page);
 
-/// A prominent panel drawn as prism_ui [LiquidGlass] instead of an opaque
-/// [Card]: frosted backdrop, rim highlight and soft shadow, using the app's
-/// accent scheme. Prominent cards (file picker, results, settings groups)
-/// use this so the whole interface follows the liquid-glass language.
+/// The liquid-glass style used by the app's own panes.
+///
+/// Compared with prism's [LiquidGlassStyle.regular] it keeps the refraction
+/// that makes the glass read as glass, adds a little chromatic dispersion for
+/// the Liquid tier, and drops contrast baking so scrolling stays cheap.
+LiquidGlassStyle vctGlassStyle(ColorScheme scheme, {Color? tint}) {
+  final dark = scheme.brightness == Brightness.dark;
+  if (tint != null) {
+    return LiquidGlassStyle.tinted(scheme, tint).copyWith(
+      tint: tint.withValues(alpha: dark ? 0.58 : 0.64),
+      saturation: 1.4,
+      contrast: 0,
+      refraction: 42,
+      bevel: 18,
+      dispersion: 2.4,
+      rim: dark ? 0.34 : 0.42,
+      rimWidth: 1.3,
+    );
+  }
+  return LiquidGlassStyle.regular(scheme).copyWith(
+    contrast: 0,
+    refraction: 48,
+    bevel: 18,
+    dispersion: 2.6,
+    rim: dark ? 0.36 : 0.44,
+    rimWidth: 1.3,
+    hairline: dark ? 0.20 : 0.30,
+  );
+}
+
+/// A prominent panel drawn as prism_ui [LiquidGlass] or a lightweight
+/// frosted surface, depending on the user's glass strength:
+///
+/// * Liquid (`ultra`): every card is real [LiquidGlass] with refraction and
+///   chromatic dispersion.
+/// * Frosted (`standard`): only [liquid] primary cards use [LiquidGlass];
+///   the rest are cheap translucent gradients so scrolling stays smooth.
+/// * Off: opaque surfaces.
 class VctGlassCard extends StatelessWidget {
   const VctGlassCard({
     super.key,
@@ -296,6 +426,7 @@ class VctGlassCard extends StatelessWidget {
     this.tint,
     this.borderRadius,
     this.onTap,
+    this.liquid = false,
   });
 
   final Widget child;
@@ -304,17 +435,17 @@ class VctGlassCard extends StatelessWidget {
   final BorderRadius? borderRadius;
   final VoidCallback? onTap;
 
+  /// Whether this card stays real [LiquidGlass] in the Frosted tier.
+  final bool liquid;
+
   @override
   Widget build(BuildContext context) {
     final scheme = context.colorScheme;
-    final base = tint == null
-        ? LiquidGlassStyle.regular(scheme)
-        : LiquidGlassStyle.tinted(scheme, tint!).copyWith(
-            tint: tint!.withValues(
-              alpha: scheme.brightness == Brightness.dark ? 0.56 : 0.62,
-            ),
-            saturation: 1.35,
-          );
+    final dark = scheme.brightness == Brightness.dark;
+    final enabled = LiquidGlassScope.of(context);
+    final quality = LiquidGlassScope.qualityOf(context);
+    final useGlass = enabled && (liquid || quality == LiquidGlassQuality.ultra);
+    final radius = borderRadius ?? AppRadius.xl;
     Widget content = Padding(padding: padding, child: child);
     if (onTap != null) {
       content = PressRegion(
@@ -323,16 +454,66 @@ class VctGlassCard extends StatelessWidget {
         child: content,
       );
     }
-    return LiquidGlass(
-      style: base,
-      borderRadius: borderRadius ?? AppRadius.xl,
-      shadows: [
-        BoxShadow(
-          color: scheme.shadow.withValues(alpha: 0.10),
-          blurRadius: 20,
-          offset: const Offset(0, 8),
+    final shadows = [
+      BoxShadow(
+        color: scheme.shadow.withValues(alpha: dark ? 0.28 : 0.12),
+        blurRadius: 22,
+        offset: const Offset(0, 8),
+      ),
+    ];
+    if (useGlass) {
+      return LiquidGlass(
+        style: vctGlassStyle(scheme, tint: tint),
+        borderRadius: radius,
+        shadows: shadows,
+        child: content,
+      );
+    }
+    if (!enabled) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: tint == null ? scheme.surfaceContainerLow : tint,
+          borderRadius: radius,
+          border: Border.all(
+            color: scheme.outlineVariant.withValues(alpha: 0.6),
+          ),
+          boxShadow: shadows,
         ),
-      ],
+        child: content,
+      );
+    }
+    // Frosted tier: a translucent gradient and rim highlight that still reads
+    // as glass over the ambient backdrop, without the per-frame capture cost.
+    final top = tint == null
+        ? (dark ? scheme.surfaceContainerHigh : scheme.surfaceBright)
+        : Color.alphaBlend(
+            tint!.withValues(alpha: dark ? 0.34 : 0.28),
+            dark ? scheme.surfaceContainerHigh : scheme.surfaceBright,
+          );
+    final bottom = tint == null
+        ? (dark ? scheme.surfaceContainer : scheme.surfaceContainerLow)
+        : Color.alphaBlend(
+            tint!.withValues(alpha: dark ? 0.44 : 0.38),
+            dark ? scheme.surfaceContainer : scheme.surfaceContainerLow,
+          );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            top.withValues(alpha: dark ? 0.82 : 0.78),
+            bottom.withValues(alpha: dark ? 0.76 : 0.70),
+          ],
+        ),
+        border: Border.all(
+          color: const Color(0xFFFFFFFF)
+              .withValues(alpha: dark ? 0.16 : 0.55),
+          width: 1.1,
+        ),
+        boxShadow: shadows,
+      ),
       child: content,
     );
   }

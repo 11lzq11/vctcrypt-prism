@@ -45,19 +45,88 @@ class _FileSelectionCardState extends State<FileSelectionCard> {
     final fileName = hasFile ? p.basename(widget.filePath!) : null;
 
     final scheme = theme.colorScheme;
+    final glass = LiquidGlassScope.of(context);
     final tint = _isDragging
         ? scheme.primaryContainer
         : selected
             ? scheme.secondaryContainer
             : null;
-    final style = tint == null
-        ? LiquidGlassStyle.regular(scheme)
-        : LiquidGlassStyle.tinted(scheme, tint).copyWith(
-            tint: tint.withValues(
-              alpha: scheme.brightness == Brightness.dark ? 0.56 : 0.62,
+    final style = vctGlassStyle(scheme, tint: tint);
+    final shadows = [
+      BoxShadow(
+        color: scheme.shadow.withValues(alpha: 0.14),
+        blurRadius: 22,
+        offset: const Offset(0, 8),
+      ),
+    ];
+
+    final content = PressRegion(
+      onTap: widget.onTap,
+      shape: AppShape.all(AppCorner.xl),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        constraints: const BoxConstraints(minHeight: 130),
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppCorner.xl),
+          border: _isDragging
+              ? Border.all(color: scheme.primary, width: 2)
+              : null,
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            GlyphIcon(
+              selected ? VctGlyphs.check_circle_rounded : widget.icon,
+              size: 48,
+              color: selected
+                  ? scheme.primary
+                  : scheme.onSurfaceVariant,
             ),
-            saturation: 1.35,
-          );
+            const SizedBox(height: 12),
+            if (hasFile) ...[
+              Text(
+                fileName!,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurface,
+                ),
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                widget.filePath!,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ] else if (isMulti) ...[
+              Text(
+                widget.multiLabel!,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurface,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ] else ...[
+              Text(
+                widget.hint,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
 
     return DropTarget(
       onDragEntered: (_) => setState(() => _isDragging = true),
@@ -71,84 +140,24 @@ class _FileSelectionCardState extends State<FileSelectionCard> {
         }
         setState(() => _isDragging = false);
       },
-      child: LiquidGlass(
-        style: style,
-        borderRadius: AppRadius.xl,
-        shadows: [
-          BoxShadow(
-            color: scheme.shadow.withValues(alpha: 0.10),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
-        child: PressRegion(
-          onTap: widget.onTap,
-          shape: AppShape.all(AppCorner.xl),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            constraints: const BoxConstraints(minHeight: 130),
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppCorner.xl),
-              border: _isDragging
-                  ? Border.all(color: scheme.primary, width: 2)
-                  : null,
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                GlyphIcon(
-                  selected ? VctGlyphs.check_circle_rounded : widget.icon,
-                  size: 48,
-                  color: selected
-                      ? scheme.primary
-                      : scheme.onSurfaceVariant,
+      child: glass
+          ? LiquidGlass(
+              style: style,
+              borderRadius: AppRadius.xl,
+              shadows: shadows,
+              child: content,
+            )
+          : DecoratedBox(
+              decoration: BoxDecoration(
+                color: tint ?? scheme.surfaceContainerLow,
+                borderRadius: AppRadius.xl,
+                border: Border.all(
+                  color: scheme.outlineVariant.withValues(alpha: 0.6),
                 ),
-                const SizedBox(height: 12),
-                if (hasFile) ...[
-                  Text(
-                    fileName!,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: scheme.onSurface,
-                    ),
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    widget.filePath!,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ] else if (isMulti) ...[
-                  Text(
-                    widget.multiLabel!,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: scheme.onSurface,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ] else ...[
-                  Text(
-                    widget.hint,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ],
+                boxShadow: shadows,
+              ),
+              child: content,
             ),
-          ),
-        ),
-      ),
     );
   }
 }
